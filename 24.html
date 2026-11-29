@@ -1459,7 +1459,7 @@
       const dom = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
       return `${String(dom.getDate()).padStart(2, '0')}-${String(dom.getMonth() + 1).padStart(2, '0')}-${dom.getFullYear()}`;
     }
-// ==================== [BLOCO 21] CARGOS, LOGIN, LOGOUT & NAVEGAÇÃO SIDEBAR ====================
+// ==================== [BLOCO 21] CARGOS, LOGIN, SESSÃO, LOGOUT & NAVEGAÇÃO SIDEBAR ====================
     const cargoConfig = {
       'direcao': { titulo: '👔 Direção', cores: 'direcao' },
       'vice-direcao': { titulo: '👔 Vice-Direção', cores: 'direcao' },
@@ -1472,9 +1472,37 @@
       'professor-ef': { titulo: '🏃 Professor de Educação Física', cores: 'especialista' }
     };
 
+    const SESSION_KEY_EMEF = 'emefAureliano.session.v1';
+    const SESSAO_DURACAO_MS = 8 * 60 * 60 * 1000; // 8 horas
+
     let currentUser = { cargo: '', nome: '', turmas: [], professorData: null, disciplina: null };
     let turmaSelecionada = null;
     let activeSection = 'notas', activeCoordenacao = 'visao';
+
+    function salvarSessao(ultimaSecao = null) {
+      if (!currentUser.cargo || !currentUser.nome) return;
+      const atual = lerSessao() || {};
+      localStorage.setItem(SESSION_KEY_EMEF, JSON.stringify({
+        cargo: currentUser.cargo,
+        nome: currentUser.nome,
+        ultimaSecao: ultimaSecao || atual.ultimaSecao || '',
+        salvoEm: Date.now()
+      }));
+    }
+
+    function lerSessao() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SESSION_KEY_EMEF) || 'null');
+        if (!s || !s.cargo || !s.nome) return null;
+        if (Date.now() - (s.salvoEm || 0) > SESSAO_DURACAO_MS) {
+          localStorage.removeItem(SESSION_KEY_EMEF);
+          return null;
+        }
+        return s;
+      } catch {
+        return null;
+      }
+    }
 
     function toggleSidebarMobile(forcar = null) {
       const sb = document.getElementById('sidebar'), bd = document.getElementById('sidebarBackdrop');
@@ -1497,6 +1525,7 @@
         coordenacao: 'coordenadorArea', direcao: 'direcaoArea', arquivos: 'arquivosArea'
       };
       document.getElementById(mapaSec[sec])?.classList.remove('hidden');
+      salvarSessao(sec);
 
       if (sec === 'secretaria') {
         inicializarDadosSecretaria(); atualizarDashboardSecretaria(); carregarAlunosSecretaria();
@@ -1554,30 +1583,33 @@
       if (section === 'configuracoes') atualizarDadosSistemaSecretaria();
     }
 
-    document.getElementById('loginForm').addEventListener('submit', function(e) {
-      e.preventDefault();
-      const cargo = document.getElementById('cargo').value;
-      const nome = document.getElementById('nome').value.trim().toUpperCase();
-      if (!cargo || !nome) return alert('Por favor, preencha todos os campos.');
-
-      currentUser = { cargo, nome, turmas: [], professorData: null, disciplina: null };
+    function aplicarLoginUsuario(cargo, nome, secaoPreferida = '', silencioso = false) {
+      currentUser = { cargo, nome: nome.trim().toUpperCase(), turmas: [], professorData: null, disciplina: null };
 
       if (cargo.startsWith('professor')) {
-        const prof = escolaData.professores.find(p => normalizarNome(p.nome) === normalizarNome(nome));
-        if (!prof) return alert('⚠️ Professor não encontrado. Verifique se seu nome está cadastrado na aba PROFESSORES.');
+        const prof = escolaData.professores.find(p => normalizarNome(p.nome) === normalizarNome(currentUser.nome));
+        if (!prof) {
+          if (!silencioso) alert('⚠️ Professor não encontrado. Verifique se seu nome está cadastrado na aba PROFESSORES.');
+          return false;
+        }
         const disciplina = getProfessorDisciplina(prof.tipo);
         let cargoEsperado = 'professor-regente';
         if (disciplina === 'ARTE') cargoEsperado = 'professor-artes';
         else if (disciplina === 'MUSICA') cargoEsperado = 'professor-musica';
         else if (disciplina === 'ING') cargoEsperado = 'professor-ingles';
         else if (disciplina === 'EDFIS') cargoEsperado = 'professor-ef';
+
         if (cargo !== cargoEsperado) {
-          return alert(`⚠️ Selecione o cargo correto: "${cargoConfig[cargoEsperado]?.titulo}"\n\nProfessor: ${prof.nome} (${prof.tipo || 'Regente'})`);
+          if (!silencioso) alert(`⚠️ Selecione o cargo correto: "${cargoConfig[cargoEsperado]?.titulo}"\n\nProfessor: ${prof.nome} (${prof.tipo || 'Regente'})`);
+          return false;
         }
         currentUser.professorData = prof;
         currentUser.disciplina = disciplina;
         currentUser.turmas = getTurmasByProfessor(prof.id);
-        if (!currentUser.turmas.length) return alert('⚠️ Nenhuma turma atribuída a este professor.');
+        if (!currentUser.turmas.length) {
+          if (!silencioso) alert('⚠️ Nenhuma turma atribuída a este professor.');
+          return false;
+        }
       }
 
       document.getElementById('loginContainer').classList.add('hidden');
@@ -1587,24 +1619,41 @@
       const titulo = (cargo.startsWith('professor') && currentUser.disciplina) ? `${config.titulo} - ${DISCIPLINAS[currentUser.disciplina]}` : config.titulo;
       document.getElementById('dashboardTitle').textContent = titulo;
       document.getElementById('sidebarPerfilBadge').textContent = config.titulo;
-      document.getElementById('userDisplay').textContent = `${nome} • ${config.titulo}`;
+      document.getElementById('userDisplay').textContent = `${currentUser.nome} • ${config.titulo}`;
 
       document.querySelectorAll('#sidebarNav .nav-item').forEach(btn => {
         const roles = (btn.dataset.roles || '').split(',');
         btn.classList.toggle('hidden', !roles.includes(cargo));
       });
 
-      if (cargo === 'secretaria') navegar('secretaria');
-      else if (cargo.startsWith('professor')) navegar('professor');
-      else if (cargo === 'coordenacao') navegar('coordenacao');
-      else navegar('direcao');
+      const secaoPadrao = cargo === 'secretaria' ? 'secretaria'
+                        : cargo.startsWith('professor') ? 'professor'
+                        : cargo === 'coordenacao' ? 'coordenacao'
+                        : 'direcao';
 
-      chatInit(nome, cargo);
+      const btnPref = secaoPreferida ? document.getElementById('nav-' + secaoPreferida) : null;
+      const podeUsarPref = btnPref && !btnPref.classList.contains('hidden');
+      const secaoFinal = podeUsarPref ? secaoPreferida : secaoPadrao;
+
+      salvarSessao(secaoFinal);
+      navegar(secaoFinal);
+
+      chatInit(currentUser.nome, cargo);
       carregarArquivosEquipe();
       renderNotificacoesPainel();
+      return true;
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const cargo = document.getElementById('cargo').value;
+      const nome = document.getElementById('nome').value.trim().toUpperCase();
+      if (!cargo || !nome) return alert('Por favor, preencha todos os campos.');
+      aplicarLoginUsuario(cargo, nome, '', false);
     });
 
     function logout() {
+      localStorage.removeItem(SESSION_KEY_EMEF);
       chatLogout();
       toggleSidebarMobile(false);
       document.getElementById('appShell').classList.add('hidden');
@@ -1614,7 +1663,7 @@
       currentUser = { cargo: '', nome: '', turmas: [], professorData: null, disciplina: null };
       mostrarToast('👋 Sessão encerrada.', 'info');
     }
-
+    
     // ==================== [BLOCO 22] SECRETARIA: DASHBOARD, ALUNOS, MATRÍCULAS & PROFESSORES ====================
     let secretariaDB = { alunos: [], matriculas: [], professores: [], frequencia: [], atividades: [] };
 
@@ -2903,14 +2952,22 @@
       if (e.target.classList.contains('modal-overlay')) e.target.classList.remove('active');
     });
 
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       const hoje = new Date().toISOString().split('T')[0];
       ['dataPresenca', 'dataObservacao', 'dataConteudo'].forEach(id => {
         const el = document.getElementById(id);
         if (el) { el.value = hoje; el.max = hoje; }
       });
+
       carregarRelatoriosVisualizados();
-      setTimeout(() => carregarDadosPlanilha(), 400);
+      await carregarDadosPlanilha();
+
+      // Restaura automaticamente o login salvo após recarregar a página
+      const sessao = lerSessao();
+      if (sessao) {
+        const ok = aplicarLoginUsuario(sessao.cargo, sessao.nome, sessao.ultimaSecao || '', true);
+        if (!ok) localStorage.removeItem(SESSION_KEY_EMEF);
+      }
     });
 
     // Polling de novos arquivos recebidos (a cada 15s)
