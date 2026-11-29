@@ -2428,6 +2428,10 @@
 
 // ==================== [BLOCO 28] ENVIO DE ARQUIVOS ENTRE USUÁRIOS ====================
     let arquivoEquipeSelecionado = null;
+    let arquivosConhecidosIds = new Set();
+    let arquivosNaoVistosCount = 0;
+    let primeiroCarregamentoArquivos = true;
+    let ultimoUsuarioArquivos = '';
 
     function getListaEquipe() {
       const fixos = [
@@ -2482,10 +2486,14 @@
             mimeType: arquivoEquipeSelecionado.type, file: base64, data: getDataAtualFormatada()
           });
           if (res.success) {
-            destinatarios.forEach(d => db.arquivosEquipe.push({
-              id: 'ARQ_' + Date.now(), remetente: currentUser.nome, remetenteCargo: currentUser.cargo,
-              destinatario: d, nome: arquivoEquipeSelecionado.name, url: res.url || '', mensagem: msg, data: getDataAtualFormatada()
-            }));
+            destinatarios.forEach(d => {
+              const idLocal = 'ARQ_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+              arquivosConhecidosIds.add(idLocal);
+              db.arquivosEquipe.push({
+                id: idLocal, remetente: currentUser.nome, remetenteCargo: currentUser.cargo,
+                destinatario: d, nome: arquivoEquipeSelecionado.name, url: res.url || '', mensagem: msg, data: getDataAtualFormatada()
+              });
+            });
             arquivoEquipeSelecionado = null;
             document.getElementById('arquivoInputFile').value = '';
             document.getElementById('arquivoMensagem').value = '';
@@ -2513,10 +2521,71 @@
       btn.classList.add('active'); btn.classList.remove('text-slate-500');
     }
 
+    function atualizarBadgeArquivos(qtd) {
+      const b = document.getElementById('arquivosNovosBadge');
+      if (!b) return;
+      if (qtd > 0) {
+        b.textContent = qtd > 99 ? '99+' : qtd;
+        b.classList.remove('hidden');
+      } else {
+        b.classList.add('hidden');
+      }
+    }
+
+    function verificarNovosArquivosPopup(recebidos) {
+      const eu = normalizarNome(currentUser.nome);
+      if (!eu) return;
+
+      // Reseta controle ao trocar de usuário sem recarregar a página
+      if (ultimoUsuarioArquivos !== eu) {
+        arquivosConhecidosIds.clear();
+        arquivosNaoVistosCount = 0;
+        primeiroCarregamentoArquivos = true;
+        ultimoUsuarioArquivos = eu;
+        atualizarBadgeArquivos(0);
+      }
+
+      const naTelaArquivos = !document.getElementById('arquivosArea')?.classList.contains('hidden');
+      if (naTelaArquivos && arquivosNaoVistosCount > 0) {
+        arquivosNaoVistosCount = 0;
+        atualizarBadgeArquivos(0);
+      }
+
+      recebidos.forEach(a => {
+        const chave = a.id || `${a.remetente}_${a.nome}_${a.data}`;
+        if (!arquivosConhecidosIds.has(chave)) {
+          arquivosConhecidosIds.add(chave);
+          const ehMeuProprioEnvio = normalizarNome(a.remetente) === eu;
+          if (!primeiroCarregamentoArquivos && !ehMeuProprioEnvio) {
+            if (!naTelaArquivos) {
+              arquivosNaoVistosCount++;
+              atualizarBadgeArquivos(arquivosNaoVistosCount);
+            }
+            mostrarPopupNotificacao({
+              popupDomId: 'popup_arq_' + chave.replace(/[^a-zA-Z0-9_]/g, ''),
+              tipo: 'arquivo',
+              iconeCustom: '📎',
+              tituloHtml: `📎 Novo arquivo de ${escapeHtml(a.remetente)}`,
+              descricao: `${a.nome}${a.mensagem ? ' — ' + a.mensagem : ''}`,
+              data: `${a.data || getDataAtualFormatada()} • Clique para abrir`
+            }, () => {
+              arquivosNaoVistosCount = 0;
+              atualizarBadgeArquivos(0);
+              navegar('arquivos');
+            });
+          }
+        }
+      });
+
+      primeiroCarregamentoArquivos = false;
+    }
+
     function carregarArquivosEquipe() {
       const eu = normalizarNome(currentUser.nome);
       const recebidos = (db.arquivosEquipe || []).filter(a => normalizarNome(a.destinatario) === eu || a.destinatario === 'TODOS');
       const enviados = (db.arquivosEquipe || []).filter(a => normalizarNome(a.remetente) === eu);
+
+      verificarNovosArquivosPopup(recebidos);
 
       const renderItem = (a, ehEnv) => `<div class="p-3 bg-slate-50 rounded-xl border flex justify-between items-center gap-3">
         <div class="min-w-0">
@@ -2531,7 +2600,7 @@
       document.getElementById('arquivosEnviadosLista').innerHTML = enviados.length ? enviados.slice().reverse().map(a => renderItem(a, true)).join('') : '<p class="text-slate-400 text-xs text-center py-6">Nenhum arquivo enviado.</p>';
     }
     
-// ==================== [BLOCO 29] CHAT INTERNO DA EQUIPE, POPUPS & NOTIFICAÇÕES ====================
+    // ==================== [BLOCO 29] CHAT INTERNO DA EQUIPE, POPUPS & NOTIFICAÇÕES ====================
     const CHAT = {
       aberto: false, contatoAtual: null, contatos: [],
       usuario: null, perfil: null, poll: null, enviando: false,
@@ -2827,7 +2896,7 @@
       list.innerHTML = html || '<div class="p-6 text-center text-xs text-slate-400">Nenhuma notificação pendente.</div>';
     }
 
-    // ==================== [BLOCO 30] MODAIS, BOOT INICIAL & POLLING ====================
+// ==================== [BLOCO 30] MODAIS, BOOT INICIAL & POLLING ====================
     function fecharModal(id) { document.getElementById(id)?.classList.remove('active'); }
 
     document.addEventListener('click', e => {
@@ -2844,16 +2913,30 @@
       setTimeout(() => carregarDadosPlanilha(), 400);
     });
 
+    // Polling de novos arquivos recebidos (a cada 15s)
     setInterval(async () => {
       if (!currentUser.cargo) return;
-      await Promise.all([
-        carregarAbaEspecifica(SHEET_CONFIG.abas.arquivosEquipe, 'arquivosEquipe'),
-        ...(currentUser.cargo === 'coordenacao' ? [carregarAbaEspecifica(SHEET_CONFIG.abas.relatoriosGerados, 'relatoriosGerados')] : [])
-      ]);
+      await carregarAbaEspecifica(SHEET_CONFIG.abas.arquivosEquipe, 'arquivosEquipe');
+      db.arquivosEquipe = (dadosPlanilha.arquivosEquipe || []).map(a => ({
+        id: texto(a.ID || a.id),
+        remetente: texto(a.Remetente || a.De || '').toUpperCase(),
+        remetenteCargo: texto(a.RemetenteCargo || a.Cargo || ''),
+        destinatario: texto(a.Destinatario || a.Para || '').toUpperCase(),
+        nome: texto(a.Nome_Arquivo || a.Nome || ''),
+        url: texto(a.URL || a.Link || ''),
+        mensagem: texto(a.Mensagem || ''),
+        data: formatarDataParaExibicao(a.Data || '')
+      })).filter(a => a.nome);
+      carregarArquivosEquipe();
+    }, 15000);
+
+    // Polling de relatórios para a Coordenação (a cada 30s)
+    setInterval(async () => {
+      if (currentUser.cargo !== 'coordenacao') return;
+      await carregarAbaEspecifica(SHEET_CONFIG.abas.relatoriosGerados, 'relatoriosGerados');
       atualizarBancoDados();
       carregarRelatoriosVisualizados();
       atualizarNotificacoes();
-      carregarArquivosEquipe();
     }, 30000);
   </script>
 </body>
