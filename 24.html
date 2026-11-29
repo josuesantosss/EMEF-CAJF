@@ -1458,3 +1458,1211 @@
       const dom = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
       return `${String(dom.getDate()).padStart(2, '0')}-${String(dom.getMonth() + 1).padStart(2, '0')}-${dom.getFullYear()}`;
     }
+// ==================== [BLOCO 21] CARGOS, LOGIN, LOGOUT & NAVEGAÇÃO SIDEBAR ====================
+    const cargoConfig = {
+      'direcao': { titulo: '👔 Direção', cores: 'direcao' },
+      'vice-direcao': { titulo: '👔 Vice-Direção', cores: 'direcao' },
+      'secretaria': { titulo: '📁 Secretaria Escolar', cores: 'secretaria' },
+      'coordenacao': { titulo: '📚 Coordenação Pedagógica', cores: 'coordenacao' },
+      'professor-regente': { titulo: '👨‍🏫 Professor Regente', cores: 'professor' },
+      'professor-artes': { titulo: '🎨 Professor de Artes', cores: 'especialista' },
+      'professor-musica': { titulo: '🎵 Professor de Música', cores: 'especialista' },
+      'professor-ingles': { titulo: '🌎 Professor de Inglês', cores: 'especialista' },
+      'professor-ef': { titulo: '🏃 Professor de Educação Física', cores: 'especialista' }
+    };
+
+    let currentUser = { cargo: '', nome: '', turmas: [], professorData: null, disciplina: null };
+    let turmaSelecionada = null;
+    let activeSection = 'notas', activeCoordenacao = 'visao';
+
+    function toggleSidebarMobile(forcar = null) {
+      const sb = document.getElementById('sidebar'), bd = document.getElementById('sidebarBackdrop');
+      if (!sb || !bd) return;
+      const abrir = forcar !== null ? forcar : !sb.classList.contains('mobile-open');
+      sb.classList.toggle('mobile-open', abrir);
+      bd.classList.toggle('hidden', !abrir);
+    }
+
+    function navegar(sec) {
+      toggleSidebarMobile(false);
+      ['secretariaArea', 'professorArea', 'coordenadorArea', 'direcaoArea', 'arquivosArea'].forEach(id => {
+        document.getElementById(id)?.classList.add('hidden');
+      });
+      document.querySelectorAll('#sidebarNav .nav-item').forEach(b => b.classList.remove('active'));
+      document.getElementById('nav-' + sec)?.classList.add('active');
+
+      const mapaSec = {
+        secretaria: 'secretariaArea', professor: 'professorArea',
+        coordenacao: 'coordenadorArea', direcao: 'direcaoArea', arquivos: 'arquivosArea'
+      };
+      document.getElementById(mapaSec[sec])?.classList.remove('hidden');
+
+      if (sec === 'secretaria') {
+        inicializarDadosSecretaria(); atualizarDashboardSecretaria(); carregarAlunosSecretaria();
+        carregarMatriculasSecretaria(); carregarProfessoresSecretaria();
+        carregarFrequenciaSelectsSecretaria(); carregarAtestadosSelects(); carregarAtestados(); carregarHistoricoAtestados();
+      } else if (sec === 'professor') {
+        carregarDisciplinasProfessor(); renderMinhasTurmas(); carregarAlunosSelects();
+        carregarPresenca(); carregarConteudos(); carregarRelatorios();
+      } else if (sec === 'coordenacao') {
+        carregarProfessoresAtribuicao(); carregarTurmasSelect(); carregarSolicitacaoTurmas();
+        carregarDeclaracaoTurmas(); renderVisaoGeralTurmas(); renderSolicitacoes();
+        renderRelatoriosRecebidos(); carregarFiltrosRelatorios(); atualizarNotificacoes();
+      } else if (sec === 'direcao') {
+        renderStatsGerenciais(); carregarTurmasDirecao();
+      } else if (sec === 'arquivos') {
+        popularDestinatariosArquivos(); carregarArquivosEquipe();
+      }
+    }
+
+    function toggleSection(section, event) {
+      document.querySelectorAll('#professorArea .toggle-section').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`section-${section}`)?.classList.remove('hidden');
+      document.querySelectorAll('#professorArea .toggle-btn').forEach(b => { b.classList.remove('active'); b.classList.add('text-slate-500'); });
+      if (event?.target) { event.target.classList.add('active'); event.target.classList.remove('text-slate-500'); }
+      activeSection = section;
+      if (!turmaSelecionada) return;
+      if (section === 'presencas') carregarPresenca();
+      if (section === 'conteudos') carregarConteudos();
+      if (section === 'observacoes') carregarObservacoes();
+      if (section === 'relatorios') carregarRelatorios();
+      if (section === 'notas') carregarTabelaNotas();
+    }
+
+    function toggleCoordenacao(section, event) {
+      document.querySelectorAll('#coordenadorArea .section-container').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`coordenacao-${section}`)?.classList.remove('hidden');
+      document.querySelectorAll('#coordenadorArea .toggle-btn').forEach(b => { b.classList.remove('active'); b.classList.add('text-slate-500'); });
+      if (event?.target) { event.target.classList.add('active'); event.target.classList.remove('text-slate-500'); }
+      activeCoordenacao = section;
+      if (section === 'receber') { renderRelatoriosRecebidos(); atualizarNotificacoes(); }
+      if (section === 'declaracao') carregarDeclaracaoTurmas();
+    }
+
+    function toggleSecretaria(section, event) {
+      document.querySelectorAll('#secretariaArea .section-container').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`secretaria-${section}`)?.classList.remove('hidden');
+      document.querySelectorAll('#secretariaArea .toggle-btn').forEach(b => { b.classList.remove('active'); b.classList.add('text-slate-500'); });
+      if (event?.target) { event.target.classList.add('active'); event.target.classList.remove('text-slate-500'); }
+      if (section === 'dashboard') atualizarDashboardSecretaria();
+      if (section === 'alunos') carregarAlunosSecretaria();
+      if (section === 'matriculas') carregarMatriculasSecretaria();
+      if (section === 'professores') carregarProfessoresSecretaria();
+      if (section === 'frequencia') carregarFrequenciaSelectsSecretaria();
+      if (section === 'atestados') { carregarAtestadosSelects(); carregarAtestados(); carregarHistoricoAtestados(); }
+      if (section === 'configuracoes') atualizarDadosSistemaSecretaria();
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const cargo = document.getElementById('cargo').value;
+      const nome = document.getElementById('nome').value.trim().toUpperCase();
+      if (!cargo || !nome) return alert('Por favor, preencha todos os campos.');
+
+      currentUser = { cargo, nome, turmas: [], professorData: null, disciplina: null };
+
+      if (cargo.startsWith('professor')) {
+        const prof = escolaData.professores.find(p => normalizarNome(p.nome) === normalizarNome(nome));
+        if (!prof) return alert('⚠️ Professor não encontrado. Verifique se seu nome está cadastrado na aba PROFESSORES.');
+        const disciplina = getProfessorDisciplina(prof.tipo);
+        let cargoEsperado = 'professor-regente';
+        if (disciplina === 'ARTE') cargoEsperado = 'professor-artes';
+        else if (disciplina === 'MUSICA') cargoEsperado = 'professor-musica';
+        else if (disciplina === 'ING') cargoEsperado = 'professor-ingles';
+        else if (disciplina === 'EDFIS') cargoEsperado = 'professor-ef';
+        if (cargo !== cargoEsperado) {
+          return alert(`⚠️ Selecione o cargo correto: "${cargoConfig[cargoEsperado]?.titulo}"\n\nProfessor: ${prof.nome} (${prof.tipo || 'Regente'})`);
+        }
+        currentUser.professorData = prof;
+        currentUser.disciplina = disciplina;
+        currentUser.turmas = getTurmasByProfessor(prof.id);
+        if (!currentUser.turmas.length) return alert('⚠️ Nenhuma turma atribuída a este professor.');
+      }
+
+      document.getElementById('loginContainer').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+
+      const config = cargoConfig[cargo];
+      const titulo = (cargo.startsWith('professor') && currentUser.disciplina) ? `${config.titulo} - ${DISCIPLINAS[currentUser.disciplina]}` : config.titulo;
+      document.getElementById('dashboardTitle').textContent = titulo;
+      document.getElementById('sidebarPerfilBadge').textContent = config.titulo;
+      document.getElementById('userDisplay').textContent = `${nome} • ${config.titulo}`;
+
+      document.querySelectorAll('#sidebarNav .nav-item').forEach(btn => {
+        const roles = (btn.dataset.roles || '').split(',');
+        btn.classList.toggle('hidden', !roles.includes(cargo));
+      });
+
+      if (cargo === 'secretaria') navegar('secretaria');
+      else if (cargo.startsWith('professor')) navegar('professor');
+      else if (cargo === 'coordenacao') navegar('coordenacao');
+      else navegar('direcao');
+
+      chatInit(nome, cargo);
+      carregarArquivosEquipe();
+      renderNotificacoesPainel();
+    });
+
+    function logout() {
+      chatLogout();
+      toggleSidebarMobile(false);
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('loginContainer').classList.remove('hidden');
+      document.getElementById('loginForm').reset();
+      turmaSelecionada = null;
+      currentUser = { cargo: '', nome: '', turmas: [], professorData: null, disciplina: null };
+      mostrarToast('👋 Sessão encerrada.', 'info');
+    }
+
+    // ==================== [BLOCO 22] SECRETARIA: DASHBOARD, ALUNOS, MATRÍCULAS & PROFESSORES ====================
+    let secretariaDB = { alunos: [], matriculas: [], professores: [], frequencia: [], atividades: [] };
+
+    function inicializarDadosSecretaria() {
+      const alunos = [];
+      Object.entries(escolaData.alunos || {}).forEach(([turma, lista]) => {
+        lista.forEach(a => alunos.push({ ...a, turma }));
+      });
+      secretariaDB.alunos = alunos;
+      secretariaDB.professores = (escolaData.professores || []).map(p => ({ ...p }));
+      if (!secretariaDB.matriculas.length) {
+        alunos.forEach(a => {
+          if (isAlunoAtivo(a.status)) {
+            secretariaDB.matriculas.push({ aluno: a.nome, turma: a.turma, dataMatricula: getDataAtualFormatada(), anoLetivo: String(new Date().getFullYear()), status: a.status || 'ATIVO', observacoes: '' });
+          }
+        });
+      }
+    }
+
+    function atualizarDashboardSecretaria() {
+      const alunos = secretariaDB.alunos || [], profs = secretariaDB.professores || [], turmas = escolaData.turmas || [];
+      const ativos = alunos.filter(a => isAlunoAtivo(a.status));
+      const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setT('totalAlunosSecretaria', ativos.length);
+      setT('matriculasAtivas', ativos.length);
+      setT('totalTurmasSecretaria', turmas.length);
+      setT('totalProfessoresSecretaria', profs.filter(p => p.status === 'ATIVO').length);
+      setT('totalRelatoriosSecretaria', (db.relatoriosGerados || []).length);
+      setT('totalAtestadosSecretaria', (db.atestados || []).length);
+      setT('infoTotalAlunos', ativos.length);
+      setT('infoTotalTurmas', turmas.length);
+      setT('infoTotalProfessores', profs.filter(p => p.status === 'ATIVO').length);
+      setT('infoTotalAtestados', (db.atestados || []).length);
+      setT('infoUltimaSincronizacao', getDataAtualFormatada() + ' ' + new Date().toLocaleTimeString());
+    }
+
+    function carregarAlunosSecretaria() {
+      const sel = document.getElementById('filtroTurmaSecretaria');
+      sel.innerHTML = '<option value="">Todas as Turmas</option>' + (escolaData.turmas || []).map(t => `<option value="${t}">${labelTurma(t)}</option>`).join('');
+      secretariaDB.alunos = (dadosPlanilha.alunos || []).map(a => {
+        const nome = texto(a.Nome_Aluno || a.Nome).toUpperCase(), turma = normalizarTurma(a.Turma);
+        if (!nome || !turma) return null;
+        return {
+          nome, turma, numero: parseInt(texto(a.Numero)) || 0, ra: texto(a.RA).toUpperCase(),
+          digra: texto(a.Dig_RA).toUpperCase(), ufra: texto(a['UF-RA'] || a.UF_RA).toUpperCase(),
+          serie: texto(a.Serie), dataNascimento: formatarDataParaExibicao(texto(a.Data_Nascimento || a.DataNascimento)),
+          status: texto(a.Status || 'ATIVO').toUpperCase(), situacao: texto(a.Situacao)
+        };
+      }).filter(Boolean).sort((a, b) => (a.numero || 999) - (b.numero || 999));
+      filtrarAlunosSecretaria();
+    }
+
+    function filtrarAlunosSecretaria() {
+      const turma = document.getElementById('filtroTurmaSecretaria').value;
+      const busca = document.getElementById('buscaAlunoSecretaria').value.toLowerCase().trim();
+      let lista = secretariaDB.alunos || [];
+      if (turma) lista = lista.filter(a => normalizarTurma(a.turma) === normalizarTurma(turma));
+      if (busca) lista = lista.filter(a => a.nome.toLowerCase().includes(busca));
+      const tbody = document.getElementById('tabelaAlunosSecretaria');
+      tbody.innerHTML = lista.length ? lista.map(a => `<tr class="hover:bg-slate-50">
+        <td class="p-3">${a.numero || '-'}</td><td class="p-3 font-bold">${escapeHtml(a.nome)}</td><td class="p-3">${labelTurma(a.turma)}</td>
+        <td class="p-3">${escapeHtml(a.serie || '-')}</td><td class="p-3 text-xs">${a.ra || '-'}${a.digra ? '-' + a.digra : ''}${a.ufra ? '/' + a.ufra : ''}</td>
+        <td class="p-3">${a.dataNascimento || '-'}</td><td class="p-3"><span class="status-badge ${getStatusClass(a.status)}">${getStatusLabel(a.status)}</span></td>
+        <td class="p-3">${escapeHtml(a.situacao || '-')}</td>
+        <td class="p-3 space-x-1"><button onclick="editarAlunoSecretaria('${a.nome.replace(/'/g,"\\'")}')" class="px-2 py-1 bg-indigo-100 text-indigo-700 rounded text-xs">✏️</button>
+        <button onclick="excluirAlunoSecretaria('${a.nome.replace(/'/g,"\\'")}')" class="px-2 py-1 bg-rose-100 text-rose-700 rounded text-xs">🗑️</button></td>
+      </tr>`).join('') : '<tr><td colspan="9" class="p-6 text-center text-slate-400">Nenhum aluno encontrado.</td></tr>';
+    }
+
+    function abrirModalCadastroAluno() {
+      document.getElementById('formCadastroAluno').reset();
+      document.getElementById('cadAlunoTurma').innerHTML = '<option value="">-- Selecione --</option>' + (escolaData.turmas || []).map(t => `<option value="${t}">${labelTurma(t)}</option>`).join('');
+      document.getElementById('modalCadastroAluno').classList.add('active');
+    }
+
+    function editarAlunoSecretaria(nome) {
+      const a = (secretariaDB.alunos || []).find(x => x.nome === nome);
+      if (!a) return;
+      abrirModalCadastroAluno();
+      document.getElementById('cadAlunoNome').value = a.nome;
+      document.getElementById('cadAlunoTurma').value = a.turma;
+      document.getElementById('cadAlunoSerie').value = a.serie || '';
+      document.getElementById('cadAlunoNumero').value = a.numero || '';
+      document.getElementById('cadAlunoRA').value = a.ra || '';
+      document.getElementById('cadAlunoDigRA').value = a.digra || '';
+      document.getElementById('cadAlunoUFRA').value = a.ufra || '';
+      document.getElementById('cadAlunoStatus').value = a.status || 'ATIVO';
+      document.getElementById('cadAlunoSituacao').value = a.situacao || '';
+    }
+
+    function excluirAlunoSecretaria(nome) {
+      if (!confirm(`Remover o aluno "${nome}" da lista local?`)) return;
+      secretariaDB.alunos = secretariaDB.alunos.filter(a => a.nome !== nome);
+      filtrarAlunosSecretaria(); atualizarDashboardSecretaria();
+      mostrarToast(`✅ Aluno ${nome} removido.`, 'success');
+    }
+
+    document.getElementById('formCadastroAluno').addEventListener('submit', async e => {
+      e.preventDefault();
+      const payload = {
+        nome: document.getElementById('cadAlunoNome').value.trim().toUpperCase(),
+        dataNascimento: formatarDataParaExibicao(document.getElementById('cadAlunoNascimento').value),
+        turma: document.getElementById('cadAlunoTurma').value, serie: document.getElementById('cadAlunoSerie').value,
+        numero: parseInt(document.getElementById('cadAlunoNumero').value) || 0,
+        ra: document.getElementById('cadAlunoRA').value.trim().toUpperCase(),
+        digra: document.getElementById('cadAlunoDigRA').value.trim().toUpperCase(),
+        ufra: document.getElementById('cadAlunoUFRA').value.trim().toUpperCase(),
+        responsavel: document.getElementById('cadAlunoResponsavel').value.trim().toUpperCase(),
+        contato: document.getElementById('cadAlunoContato').value.trim(),
+        status: document.getElementById('cadAlunoStatus').value, situacao: document.getElementById('cadAlunoSituacao').value,
+        observacoes: document.getElementById('cadAlunoObservacoes').value.trim()
+      };
+      const res = await enviarParaGAS('salvarAluno', payload);
+      if (res.success) {
+        fecharModal('modalCadastroAluno');
+        mostrarToast(`✅ Aluno ${payload.nome} salvo com sucesso!`, 'success');
+        await carregarDadosPlanilha();
+      } else mostrarToast('❌ ' + res.error, 'error');
+    });
+
+    function carregarMatriculasSecretaria() {
+      filtrarMatriculasSecretaria();
+    }
+
+    function filtrarMatriculasSecretaria() {
+      const status = document.getElementById('filtroStatusMatricula').value;
+      const busca = document.getElementById('buscaMatriculaSecretaria').value.toLowerCase().trim();
+      let lista = secretariaDB.matriculas || [];
+      if (status) lista = lista.filter(m => m.status === status);
+      if (busca) lista = lista.filter(m => m.aluno.toLowerCase().includes(busca));
+      const tbody = document.getElementById('tabelaMatriculasSecretaria');
+      tbody.innerHTML = lista.length ? lista.map(m => `<tr>
+        <td class="p-3 font-bold">${escapeHtml(m.aluno)}</td><td class="p-3">${labelTurma(m.turma)}</td>
+        <td class="p-3">${m.dataMatricula || '-'}</td><td class="p-3">${m.anoLetivo || '-'}</td>
+        <td class="p-3"><span class="status-badge ${getStatusClass(m.status)}">${getStatusLabel(m.status)}</span></td>
+        <td class="p-3"><button onclick="cancelarMatriculaSecretaria('${m.aluno.replace(/'/g,"\\'")}')" class="px-2 py-1 bg-rose-100 text-rose-700 rounded text-xs font-semibold">Cancelar</button></td>
+      </tr>`).join('') : '<tr><td colspan="6" class="p-6 text-center text-slate-400">Nenhuma matrícula encontrada.</td></tr>';
+    }
+
+    function abrirModalNovaMatricula() {
+      document.getElementById('formNovaMatricula').reset();
+      document.getElementById('matriculaAluno').innerHTML = '<option value="">-- Selecione --</option>' + (secretariaDB.alunos || []).map(a => `<option value="${escapeHtml(a.nome)}">${escapeHtml(a.nome)}</option>`).join('');
+      document.getElementById('matriculaTurma').innerHTML = '<option value="">-- Selecione --</option>' + (escolaData.turmas || []).map(t => `<option value="${t}">${labelTurma(t)}</option>`).join('');
+      document.getElementById('matriculaAno').value = new Date().getFullYear();
+      document.getElementById('modalNovaMatricula').classList.add('active');
+    }
+
+    document.getElementById('formNovaMatricula').addEventListener('submit', async e => {
+      e.preventDefault();
+      const payload = {
+        aluno: document.getElementById('matriculaAluno').value, turma: document.getElementById('matriculaTurma').value,
+        anoLetivo: document.getElementById('matriculaAno').value, status: document.getElementById('matriculaStatus').value,
+        observacoes: document.getElementById('matriculaObservacoes').value.trim(), dataMatricula: getDataAtualFormatada()
+      };
+      const res = await enviarParaGAS('registrarMatricula', payload);
+      if (res.success) {
+        secretariaDB.matriculas.push(payload);
+        fecharModal('modalNovaMatricula'); filtrarMatriculasSecretaria(); atualizarDashboardSecretaria();
+        mostrarToast(`✅ Matrícula de ${payload.aluno} registrada!`, 'success');
+      } else mostrarToast('❌ ' + res.error, 'error');
+    });
+
+    function cancelarMatriculaSecretaria(aluno) {
+      if (!confirm(`Cancelar matrícula de "${aluno}"?`)) return;
+      const m = secretariaDB.matriculas.find(x => x.aluno === aluno);
+      if (m) { m.status = 'TRAN'; filtrarMatriculasSecretaria(); atualizarDashboardSecretaria(); mostrarToast(`✅ Matrícula cancelada.`, 'success'); }
+    }
+
+    function carregarProfessoresSecretaria() { filtrarProfessoresSecretaria(); }
+
+    function filtrarProfessoresSecretaria() {
+      const tipo = document.getElementById('filtroTipoProfessor').value;
+      const busca = document.getElementById('buscaProfessorSecretaria').value.toLowerCase().trim();
+      let lista = secretariaDB.professores || [];
+      if (tipo) lista = lista.filter(p => p.vinculo === tipo);
+      if (busca) lista = lista.filter(p => p.nome.toLowerCase().includes(busca));
+      const tbody = document.getElementById('tabelaProfessoresSecretaria');
+      tbody.innerHTML = lista.length ? lista.map(p => `<tr>
+        <td class="p-3 font-mono text-xs">${escapeHtml(p.id)}</td><td class="p-3 font-bold">${escapeHtml(p.nome)}</td>
+        <td class="p-3">${escapeHtml(p.tipo || '-')}</td><td class="p-3">${escapeHtml(p.vinculo || '-')}</td>
+        <td class="p-3">${escapeHtml(p.etnia || '-')}</td><td class="p-3">${escapeHtml(p.telefone || '-')}</td>
+        <td class="p-3 text-xs">${escapeHtml(p.email || '-')}</td>
+        <td class="p-3 space-x-1"><button onclick="editarProfessorSecretaria('${p.id}')" class="px-2 py-1 bg-indigo-100 text-indigo-700 rounded text-xs">✏️</button>
+        <button onclick="excluirProfessorSecretaria('${p.id}')" class="px-2 py-1 bg-rose-100 text-rose-700 rounded text-xs">🗑️</button></td>
+      </tr>`).join('') : '<tr><td colspan="8" class="p-6 text-center text-slate-400">Nenhum professor encontrado.</td></tr>';
+    }
+
+    function abrirModalCadastroProfessor() {
+      const id = 'PROF_' + Date.now();
+      document.getElementById('formCadastroProfessor').reset();
+      document.getElementById('cadProfessorID').value = id;
+      document.getElementById('modalCadastroProfessor').classList.add('active');
+    }
+
+    document.getElementById('formCadastroProfessor').addEventListener('submit', async e => {
+      e.preventDefault();
+      const payload = {
+        id: document.getElementById('cadProfessorID').value, nome: document.getElementById('cadProfessorNome').value.trim().toUpperCase(),
+        tipo: document.getElementById('cadProfessorTipo').value, vinculo: document.getElementById('cadProfessorVinculo').value,
+        etnia: document.getElementById('cadProfessorEtnia').value, telefone: document.getElementById('cadProfessorTelefone').value.trim(),
+        email: document.getElementById('cadProfessorEmail').value.trim(), status: document.getElementById('cadProfessorStatus').value
+      };
+      const res = await enviarParaGAS('salvarProfessor', payload);
+      if (res.success) {
+        secretariaDB.professores.push(payload);
+        fecharModal('modalCadastroProfessor'); carregarProfessoresSecretaria(); atualizarDashboardSecretaria();
+        mostrarToast(`✅ Professor ${payload.nome} cadastrado!`, 'success');
+        await carregarDadosPlanilha();
+      } else mostrarToast('❌ ' + res.error, 'error');
+    });
+
+    function editarProfessorSecretaria(id) {
+      const p = secretariaDB.professores.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById('editProfessorID').value = p.id;
+      document.getElementById('editProfessorNome').value = p.nome;
+      document.getElementById('editProfessorTipo').value = p.tipo || 'Regente';
+      document.getElementById('editProfessorVinculo').value = p.vinculo || '';
+      document.getElementById('editProfessorEtnia').value = p.etnia || '';
+      document.getElementById('editProfessorTelefone').value = p.telefone || '';
+      document.getElementById('editProfessorEmail').value = p.email || '';
+      document.getElementById('editProfessorStatus').value = p.status || 'ATIVO';
+      document.getElementById('modalEditarProfessor').classList.add('active');
+    }
+
+    document.getElementById('formEditarProfessor').addEventListener('submit', async e => {
+      e.preventDefault();
+      const payload = {
+        id: document.getElementById('editProfessorID').value, nome: document.getElementById('editProfessorNome').value.trim().toUpperCase(),
+        tipo: document.getElementById('editProfessorTipo').value, vinculo: document.getElementById('editProfessorVinculo').value,
+        etnia: document.getElementById('editProfessorEtnia').value, telefone: document.getElementById('editProfessorTelefone').value.trim(),
+        email: document.getElementById('editProfessorEmail').value.trim(), status: document.getElementById('editProfessorStatus').value
+      };
+      const res = await enviarParaGAS('atualizarProfessor', payload);
+      if (res.success) {
+        const idx = secretariaDB.professores.findIndex(x => x.id === payload.id);
+        if (idx > -1) secretariaDB.professores[idx] = payload;
+        fecharModal('modalEditarProfessor'); carregarProfessoresSecretaria();
+        mostrarToast(`✅ Professor ${payload.nome} atualizado!`, 'success');
+        await carregarDadosPlanilha();
+      } else mostrarToast('❌ ' + res.error, 'error');
+    });
+
+    function excluirProfessorSecretaria(id) {
+      if (!confirm('Tem certeza que deseja excluir este professor?')) return;
+      secretariaDB.professores = secretariaDB.professores.filter(p => p.id !== id);
+      carregarProfessoresSecretaria(); mostrarToast('✅ Professor removido.', 'success');
+    }
+
+    // ==================== [BLOCO 23] SECRETARIA: FREQUÊNCIA, ATESTADOS, RELATÓRIOS & CONFIG ====================
+    function carregarFrequenciaSelectsSecretaria() {
+      document.getElementById('frequenciaTurmaSelect').innerHTML = '<option value="">-- Selecione --</option>' + (escolaData.turmas || []).map(t => `<option value="${t}">${labelTurma(t)}</option>`).join('');
+    }
+
+    function carregarFrequenciaSecretaria() {
+      const turma = document.getElementById('frequenciaTurmaSelect').value;
+      const periodo = document.getElementById('frequenciaPeriodo').value;
+      const container = document.getElementById('frequenciaResultados');
+      if (!turma) { container.innerHTML = 'Selecione uma turma para visualizar a frequência.'; return; }
+      const alunos = getAlunosByTurma(turma, false), presencas = db.presencas[turma] || [];
+      if (!alunos.length) { container.innerHTML = 'Nenhum aluno nesta turma.'; return; }
+      container.innerHTML = `<h4 class="font-bold text-slate-800 mb-3">${labelTurma(turma)} — ${periodo === 'anual' ? 'Anual' : periodo + 'º Bimestre'}</h4>
+        <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
+        <tr><th class="p-2">Nº</th><th class="p-2">Aluno</th><th class="p-2">Status</th><th class="p-2">Presenças</th><th class="p-2">Faltas</th><th class="p-2">Frequência</th></tr></thead><tbody class="divide-y">` +
+        alunos.map(a => {
+          const p = presencas.filter(x => x.presentes?.includes(a.nome)).length, tot = presencas.length || 1, taxa = (p / tot * 100), ativo = isAlunoAtivo(a.status);
+          return `<tr class="${ativo ? '' : 'opacity-60'}"><td class="p-2">${a.numero || '-'}</td><td class="p-2 font-bold">${escapeHtml(a.nome)}</td>
+            <td class="p-2"><span class="status-badge ${getStatusClass(a.status)}">${getStatusLabel(a.status)}</span></td>
+            <td class="p-2">${ativo ? p : '-'}</td><td class="p-2">${ativo ? (tot - p) : '-'}</td>
+            <td class="p-2 font-bold ${taxa >= 75 ? 'text-emerald-600' : 'text-rose-600'}">${ativo ? taxa.toFixed(1) + '%' : 'Inativo'}</td></tr>`;
+        }).join('') + '</tbody></table></div>';
+    }
+
+    function carregarAtestadosSelects() {
+      document.getElementById('atestadoTurmaSelect').innerHTML = '<option value="">-- Selecione --</option>' + (escolaData.turmas || []).map(t => `<option value="${t}">${labelTurma(t)}</option>`).join('');
+    }
+
+    function carregarAtestados() {
+      const turma = document.getElementById('atestadoTurmaSelect').value;
+      const tbody = document.getElementById('tabelaAtestadosBody');
+      if (!turma) {
+        tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-slate-400">Selecione uma turma para visualizar os alunos.</td></tr>';
+        return;
+      }
+      const alunos = getAlunosByTurma(turma, false).sort((a, b) => (a.numero || 0) - (b.numero || 0));
+      const atestadosTurma = (db.atestados || []).filter(a => normalizarTurma(a.turma) === normalizarTurma(turma));
+      let comAtest = 0;
+      tbody.innerHTML = alunos.map(a => {
+        const ativo = isAlunoAtivo(a.status), lista = atestadosTurma.filter(x => x.aluno === a.nome), tem = lista.length > 0;
+        if (tem) comAtest++;
+        const totDias = lista.reduce((s, x) => s + (x.dias || 0), 0);
+        return `<tr class="${ativo ? '' : 'opacity-50 inativo'}">
+          <td class="p-3"><b>${escapeHtml(a.nome)}</b> ${tem ? `<span class="text-xs text-amber-700 ml-1">📋 ${lista.length} (${totDias}d)</span>` : ''}</td>
+          <td class="p-3 text-center"><input type="checkbox" class="atestado-checkbox" data-aluno="${escapeHtml(a.nome)}" ${tem && ativo ? 'checked' : ''} ${!ativo ? 'disabled' : ''}></td>
+          <td class="p-3 text-center"><input type="date" class="data-input" ${!ativo ? 'disabled' : ''}></td>
+          <td class="p-3 text-center"><input type="number" class="dias-input" min="1" max="30" ${!ativo ? 'disabled' : ''}></td>
+          <td class="p-3 text-center"><span class="status-badge ${tem && ativo ? 'atestado' : 'concluido'}">${tem && ativo ? `📋 ${lista.length} atestado(s)` : '✅ Sem Atestado'}</span></td>
+        </tr>`;
+      }).join('');
+      document.getElementById('totalAlunosAtestados').textContent = alunos.length;
+      document.getElementById('totalComAtestado').textContent = comAtest;
+      document.getElementById('totalSemAtestado').textContent = alunos.length - comAtest;
+      carregarHistoricoAtestados();
+    }
+
+    async function salvarAtestados() {
+      const turma = document.getElementById('atestadoTurmaSelect').value;
+      if (!turma) return alert('Selecione uma turma primeiro.');
+      const rows = document.querySelectorAll('#tabelaAtestadosBody tr:not(.inativo)');
+      const paraSalvar = [];
+      rows.forEach(r => {
+        const cb = r.querySelector('.atestado-checkbox');
+        if (cb?.checked) {
+          paraSalvar.push({
+            aluno: cb.dataset.aluno,
+            data: r.querySelector('.data-input')?.value || new Date().toISOString().split('T')[0],
+            dias: parseInt(r.querySelector('.dias-input')?.value) || 1
+          });
+        }
+      });
+      if (!paraSalvar.length) return mostrarToast('⚠️ Nenhum atestado selecionado.', 'warning');
+      for (const at of paraSalvar) {
+        const payload = { turma, aluno: at.aluno, data: at.data, dias: at.dias, status: 'ATIVO', dataRegistro: getDataAtualFormatada() };
+        const res = await enviarParaGAS('salvarAtestado', payload);
+        if (res.success) db.atestados.push({ id: 'ATEST_' + Date.now(), ...payload, semana: getSemanaData(at.data) });
+      }
+      mostrarToast(`✅ ${paraSalvar.length} atestado(s) salvo(s)!`, 'success');
+      await carregarDadosPlanilha(); carregarAtestados(); carregarHistoricoAtestados(); atualizarDashboardSecretaria();
+    }
+
+    async function limparAtestados() {
+      const turma = document.getElementById('atestadoTurmaSelect').value;
+      if (!turma || !confirm(`Remover TODOS os atestados da turma ${labelTurma(turma)}?`)) return;
+      const remover = (db.atestados || []).filter(a => normalizarTurma(a.turma) === normalizarTurma(turma));
+      for (const at of remover) await enviarParaGAS('removerAtestado', { id: at.id });
+      db.atestados = db.atestados.filter(a => normalizarTurma(a.turma) !== normalizarTurma(turma));
+      mostrarToast('✅ Atestados da turma removidos.', 'success');
+      carregarAtestados(); carregarHistoricoAtestados();
+    }
+
+    function carregarHistoricoAtestados() {
+      const box = document.getElementById('historicoAtestados');
+      if (!db.atestados?.length) { box.innerHTML = '<p class="text-slate-400">Nenhum atestado registrado.</p>'; return; }
+      const porAluno = {};
+      db.atestados.forEach(a => { if (!porAluno[a.aluno]) porAluno[a.aluno] = []; porAluno[a.aluno].push(a); });
+      box.innerHTML = Object.entries(porAluno).slice(0, 10).map(([al, list]) => {
+        const tot = list.reduce((s, x) => s + (x.dias || 0), 0);
+        return `<div class="registro-item" style="border-left-color:#ed8936"><div class="data">📋 ${escapeHtml(al)} — ${labelTurma(list[0].turma)}</div>
+          <div class="conteudo"><b>${list.length} atestado(s)</b> | Total: <b>${tot} dias</b><div class="text-xs text-slate-400 mt-1">${list.map(x => `📅 ${x.data || '-'} (${x.dias}d)`).join(' | ')}</div></div></div>`;
+      }).join('');
+    }
+
+    function gerarRelatorioAlunosSecretaria() {
+      const alunos = secretariaDB.alunos || [];
+      document.getElementById('relatorioSecretariaOutput').innerHTML = `<div class="relatorio-content space-y-2">
+        <h4 class="font-bold text-base">📋 Lista de Alunos (${getDataAtualFormatada()})</h4>
+        <div>Total: <b>${alunos.length}</b> | Ativos: <b>${alunos.filter(a => isAlunoAtivo(a.status)).length}</b></div>
+        <div class="overflow-x-auto"><table class="w-full text-xs text-left border"><thead class="bg-slate-50"><tr><th class="p-2 border">Nº</th><th class="p-2 border">Nome</th><th class="p-2 border">Turma</th><th class="p-2 border">RA</th><th class="p-2 border">Status</th></tr></thead>
+        <tbody>${alunos.map(a => `<tr><td class="p-2 border">${a.numero || '-'}</td><td class="p-2 border">${escapeHtml(a.nome)}</td><td class="p-2 border">${labelTurma(a.turma)}</td><td class="p-2 border">${a.ra || '-'}</td><td class="p-2 border">${getStatusLabel(a.status)}</td></tr>`).join('')}</tbody></table></div>
+        <button onclick="imprimirRelatorio()" class="mt-2 bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-xs font-semibold">🖨️ Imprimir</button></div>`;
+    }
+
+    function gerarRelatorioMatriculasSecretaria() {
+      const mats = secretariaDB.matriculas || [];
+      document.getElementById('relatorioSecretariaOutput').innerHTML = `<div class="relatorio-content space-y-2">
+        <h4 class="font-bold text-base">📋 Relatório de Matrículas (${getDataAtualFormatada()})</h4>
+        <div>Total: <b>${mats.length}</b> | Ativas: <b>${mats.filter(m => m.status === 'ATIVO').length}</b></div>
+        <button onclick="imprimirRelatorio()" class="mt-2 bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-xs font-semibold">🖨️ Imprimir</button></div>`;
+    }
+
+    function gerarRelatorioFrequenciaSecretaria() {
+      document.getElementById('relatorioSecretariaOutput').innerHTML = `<div class="relatorio-content space-y-2">
+        <h4 class="font-bold text-base">📊 Relatório de Frequência (${getDataAtualFormatada()})</h4>
+        ${(escolaData.turmas || []).map(t => `<div class="p-2 bg-slate-50 rounded border text-xs"><b>${labelTurma(t)}</b>: ${getAlunosByTurma(t, true).length} alunos ativos</div>`).join('')}
+        <button onclick="imprimirRelatorio()" class="mt-2 bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-xs font-semibold">🖨️ Imprimir</button></div>`;
+    }
+
+    function gerarRelatorioAtestadosSecretaria() {
+      const ats = db.atestados || [];
+      document.getElementById('relatorioSecretariaOutput').innerHTML = `<div class="relatorio-content space-y-2">
+        <h4 class="font-bold text-base">📋 Relatório de Atestados (${getDataAtualFormatada()})</h4>
+        <div>Total de Atestados: <b>${ats.length}</b></div>
+        <button onclick="imprimirRelatorio()" class="mt-2 bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-xs font-semibold">🖨️ Imprimir</button></div>`;
+    }
+
+    function gerarRelatorioCompletoSecretaria() {
+      document.getElementById('relatorioSecretariaOutput').innerHTML = `<div class="relatorio-content space-y-2">
+        <h4 class="font-bold text-base">📄 Relatório Completo (${getDataAtualFormatada()})</h4>
+        <div>Alunos Ativos: <b>${(secretariaDB.alunos || []).filter(a => isAlunoAtivo(a.status)).length}</b> | Turmas: <b>${escolaData.turmas.length}</b> | Professores: <b>${escolaData.professores.length}</b> | Atestados: <b>${(db.atestados || []).length}</b></div>
+        <button onclick="imprimirRelatorio()" class="mt-2 bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-xs font-semibold">🖨️ Imprimir</button></div>`;
+    }
+
+    function imprimirRelatorio() {
+      const c = document.querySelector('#relatorioSecretariaOutput .relatorio-content');
+      if (!c) return;
+      const w = window.open('', '_blank', 'width=800,height=600');
+      w.document.write(`<html><head><title>Relatório</title><style>body{font-family:Arial,sans-serif;padding:24px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left}button{display:none}</style></head><body>${c.innerHTML}</body></html>`);
+      w.document.close(); w.print();
+    }
+
+    function atualizarDadosSistemaSecretaria() { atualizarDashboardSecretaria(); }
+    function salvarConfiguracoesSecretaria() {
+      localStorage.setItem('anoLetivoSecretaria', document.getElementById('anoLetivoSecretaria').value);
+      localStorage.setItem('periodoMatriculas', document.getElementById('periodoMatriculas').value);
+      mostrarToast('✅ Configurações salvas!', 'success');
+    }
+
+    // ==================== [BLOCO 24] PROFESSOR: TURMAS, DISCIPLINAS, NOTAS & PRESENÇAS ====================
+    function carregarDisciplinasProfessor() {
+      const sel = document.getElementById('disciplinaNota'), lbl = document.getElementById('disciplinaLabel');
+      if (currentUser.disciplina) {
+        sel.innerHTML = `<option value="${currentUser.disciplina}">${DISCIPLINAS[currentUser.disciplina]}</option>`;
+        sel.disabled = true; lbl.textContent = `Disciplina: ${DISCIPLINAS[currentUser.disciplina]}`;
+      } else {
+        sel.innerHTML = ['LP', 'MAT', 'CIE', 'HIST', 'GEO'].map(d => `<option value="${d}">${DISCIPLINAS[d]}</option>`).join('');
+        sel.disabled = false; lbl.textContent = 'Disciplina';
+      }
+    }
+
+    function renderMinhasTurmas() {
+      const box = document.getElementById('turmasContainer');
+      if (!currentUser.turmas.length) {
+        box.innerHTML = '<div class="col-span-full p-6 bg-white rounded-xl border text-center text-slate-400">Nenhuma turma atribuída.</div>';
+        return;
+      }
+      box.innerHTML = currentUser.turmas.map(t => `<div class="turma-item ${turmaSelecionada === t ? 'selected' : ''}" onclick="selecionarTurma('${t}')">
+        <span>${labelTurma(t)}</span><span class="ano">Fundamental I</span><span class="status">✅ Ativa</span></div>`).join('');
+      if (!turmaSelecionada) selecionarTurma(currentUser.turmas[0]);
+    }
+
+    function selecionarTurma(turma) {
+      turmaSelecionada = turma;
+      document.getElementById('turmaSelecionadaNome').textContent = labelTurma(turma);
+      renderMinhasTurmas(); carregarTabelaNotas(); carregarPresenca(); carregarConteudos();
+      carregarObservacoes(); carregarRelatorios(); carregarAlunosSelects();
+    }
+
+    async function carregarTabelaNotas() {
+      if (!turmaSelecionada) return;
+      const disc = document.getElementById('disciplinaNota').value, bim = parseInt(document.getElementById('bimestreNota').value);
+      const alunos = getAlunosByTurma(turmaSelecionada, false), tbody = document.getElementById('tabelaNotasBody');
+      document.getElementById('disciplinaNotaHeader').textContent = `${DISCIPLINAS[disc] || disc} - ${bim}º Bim`;
+      if (!alunos.length) { tbody.innerHTML = '<tr><td colspan="5" class="p-5 text-center text-slate-400">Nenhum aluno nesta turma.</td></tr>'; return; }
+      const notasTurma = await carregarNotasTurma(turmaSelecionada);
+      notasTurma.forEach(reg => Object.entries(reg.disciplinas).forEach(([d, ns]) => Object.entries(ns).forEach(([b, v]) => setNotaDisciplina(turmaSelecionada, reg.aluno, d, parseInt(b), v))));
+      tbody.innerHTML = alunos.map(a => {
+        const nota = getNotaDisciplina(turmaSelecionada, a.nome, disc, bim), media = calcularMediaDisciplina(turmaSelecionada, a.nome, disc);
+        const ativo = isAlunoAtivo(a.status), aid = a.nome.replace(/\s/g, '_').replace(/[^a-zA-Z0-9_]/g, '');
+        return `<tr class="${ativo ? '' : 'opacity-60'}"><td class="p-3">${a.numero || '-'}</td>
+          <td class="p-3 font-bold">${escapeHtml(a.nome)} <span class="status-badge ${getStatusClass(a.status)}">${getStatusLabel(a.status)}</span></td>
+          <td class="p-3"><input type="number" class="nota-input" id="nota_${aid}_${disc}_${bim}" value="${ativo ? nota : 0}" min="0" max="10" step="0.5" ${!ativo ? 'disabled' : ''}></td>
+          <td class="p-3 font-bold">${ativo ? media.toFixed(1) : '-'}</td>
+          <td class="p-3"><button onclick="calcularMediaAlunoDisciplina('${a.nome.replace(/'/g,"\\'")}','${disc}')" class="px-2 py-1 bg-slate-100 rounded text-xs" ${!ativo ? 'disabled' : ''}>📊</button></td></tr>`;
+      }).join('');
+    }
+
+    function calcularMediaAlunoDisciplina(aluno, disc) {
+      const m = calcularMediaDisciplina(turmaSelecionada, aluno, disc);
+      const ns = [1,2,3,4].map(b => getNotaDisciplina(turmaSelecionada, aluno, disc, b));
+      alert(`📊 ${aluno} — ${DISCIPLINAS[disc]}\nNotas: ${ns.join(' | ')}\nMédia: ${m.toFixed(1)}`);
+    }
+
+    function calcularMediasPorDisciplina() {
+      if (!turmaSelecionada) return;
+      const disc = document.getElementById('disciplinaNota').value;
+      const linhas = getAlunosByTurma(turmaSelecionada, true).map(a => {
+        const ns = [1,2,3,4].map(b => getNotaDisciplina(turmaSelecionada, a.nome, disc, b));
+        return `${a.numero || '-'} | ${a.nome} | ${ns.join(' | ')} | Média: ${calcularMediaDisciplina(turmaSelecionada, a.nome, disc).toFixed(1)}`;
+      });
+      alert(`📊 Médias de ${DISCIPLINAS[disc]} (${labelTurma(turmaSelecionada)})\n\n` + linhas.join('\n'));
+    }
+
+    function carregarTodasDisciplinas() {
+      if (!turmaSelecionada) return;
+      const alunos = getAlunosByTurma(turmaSelecionada, false);
+      const discs = currentUser.disciplina ? [currentUser.disciplina] : (CARGO_DISCIPLINAS[currentUser.cargo] || DISCIPLINAS_LIST);
+      document.getElementById('modalTodasDisciplinasContent').innerHTML = `<table class="w-full text-xs text-left border"><thead class="bg-slate-50">
+        <tr><th class="p-2 border">Nº</th><th class="p-2 border">Aluno</th>${discs.map(d => `<th class="p-2 border">${DISCIPLINAS[d]}</th>`).join('')}<th class="p-2 border">Média</th></tr></thead><tbody>` +
+        alunos.map(a => {
+          const ativo = isAlunoAtivo(a.status), ms = discs.map(d => ativo ? calcularMediaDisciplina(turmaSelecionada, a.nome, d) : 0);
+          const valid = ms.filter(x => x > 0), mg = valid.length ? valid.reduce((s, x) => s + x, 0) / valid.length : 0;
+          return `<tr><td class="p-2 border">${a.numero || '-'}</td><td class="p-2 border font-bold">${escapeHtml(a.nome)}</td>${ms.map(m => `<td class="p-2 border">${ativo ? m.toFixed(1) : '-'}</td>`).join('')}<td class="p-2 border font-bold">${ativo ? mg.toFixed(1) : '-'}</td></tr>`;
+        }).join('') + '</tbody></table>';
+      document.getElementById('modalTodasDisciplinas').classList.add('active');
+    }
+
+    async function salvarNotas() {
+      if (!turmaSelecionada) return alert('Selecione uma turma.');
+      const disc = document.getElementById('disciplinaNota').value, bim = parseInt(document.getElementById('bimestreNota').value);
+      const notasSalvas = [];
+      getAlunosByTurma(turmaSelecionada, false).forEach(a => {
+        const ativo = isAlunoAtivo(a.status), aid = a.nome.replace(/\s/g, '_').replace(/[^a-zA-Z0-9_]/g, '');
+        const inp = document.getElementById(`nota_${aid}_${disc}_${bim}`);
+        if (inp) {
+          const valor = ativo ? (parseFloat(inp.value) || 0) : 0;
+          setNotaDisciplina(turmaSelecionada, a.nome, disc, bim, valor);
+          notasSalvas.push({ turma: turmaSelecionada, aluno: a.nome, disciplina: disc.toUpperCase(), bimestre: bim, nota: valor, ativo });
+        }
+      });
+      const res = await enviarParaGAS('salvarNotas', { notas: notasSalvas });
+      if (res.success) { mostrarToast(`✅ ${notasSalvas.length} notas salvas!`, 'success'); carregarTabelaNotas(); }
+      else mostrarToast('❌ ' + res.error, 'error');
+    }
+
+    function carregarPresenca() {
+      if (!turmaSelecionada) return;
+      const alunos = getAlunosByTurma(turmaSelecionada, false).sort((a, b) => (a.numero || 0) - (b.numero || 0));
+      document.getElementById('alunosPresencaTabela').innerHTML = alunos.map(a => {
+        const ativo = isAlunoAtivo(a.status);
+        return `<tr class="${ativo ? '' : 'opacity-50'}"><td class="p-2 text-center font-bold">${a.numero || '-'}</td>
+          <td class="p-2">${escapeHtml(a.nome)}</td>
+          <td class="p-2 text-center"><input type="checkbox" class="presenca-checkbox" data-aluno="${escapeHtml(a.nome)}" ${ativo ? 'checked' : ''} ${!ativo ? 'disabled' : ''}></td></tr>`;
+      }).join('');
+      const regs = db.presencas[turmaSelecionada] || [];
+      document.getElementById('registrosPresenca').innerHTML = regs.length ? getUltimosRegistros(regs).map(r => `<div class="registro-item"><div class="data">📅 ${r.data} ${r.obs ? '- ' + escapeHtml(r.obs) : ''}</div><div class="conteudo">✅ ${r.presentes?.length || 0} presentes</div></div>`).join('') : '<p class="text-xs text-slate-400">Nenhum registro de presença.</p>';
+    }
+
+    async function salvarPresenca() {
+      if (!turmaSelecionada) return alert('Selecione uma turma.');
+      const data = formatarDataParaPlanilha(document.getElementById('dataPresenca').value) || getDataAtualFormatada();
+      const obs = document.getElementById('obsPresenca').value.trim();
+      const presentes = Array.from(document.querySelectorAll('#alunosPresencaTabela input[type="checkbox"]:checked:not(:disabled)')).map(cb => cb.dataset.aluno);
+      if (!presentes.length) return alert('Marque pelo menos um aluno presente.');
+      const faltantes = getAlunosByTurma(turmaSelecionada, true).filter(a => !presentes.includes(a.nome)).map(a => a.nome);
+      const res = await enviarParaGAS('salvarPresenca', { turma: turmaSelecionada, data, alunosPresentes: presentes, alunosFaltantes: faltantes, observacao: obs });
+      if (res.success) {
+        if (!db.presencas[turmaSelecionada]) db.presencas[turmaSelecionada] = [];
+        db.presencas[turmaSelecionada].push({ data, presentes, obs });
+        document.getElementById('obsPresenca').value = '';
+        carregarPresenca(); mostrarToast('✅ Presença salva!', 'success');
+      } else mostrarToast('❌ ' + res.error, 'error');
+    }
+
+    // ==================== [BLOCO 25] PROFESSOR: CONTEÚDOS, OBSERVAÇÕES & RELATÓRIOS ====================
+    function carregarConteudos() {
+      if (currentUser.disciplina) {
+        const el = document.getElementById('disciplinaConteudo');
+        if (el) { el.value = DISCIPLINAS[currentUser.disciplina]; el.readOnly = true; }
+      }
+      const regs = db.conteudos[turmaSelecionada] || [];
+      document.getElementById('registrosConteudos').innerHTML = regs.length ? getUltimosRegistros(regs).map(c => `<div class="registro-item"><div class="data">📚 ${c.data} — ${escapeHtml(c.disciplina)}</div><div class="conteudo"><b>Conteúdo:</b> ${escapeHtml(c.conteudo)}</div></div>`).join('') : '<p class="text-xs text-slate-400">Nenhum conteúdo registrado.</p>';
+    }
+
+    async function salvarConteudo() {
+      if (!turmaSelecionada) return alert('Selecione uma turma.');
+      const data = formatarDataParaPlanilha(document.getElementById('dataConteudo').value) || getDataAtualFormatada();
+      const disciplina = document.getElementById('disciplinaConteudo').value.trim() || (currentUser.disciplina ? DISCIPLINAS[currentUser.disciplina] : '');
+      const conteudo = document.getElementById('conteudoText').value.trim(), objetivos = document.getElementById('objetivosConteudo').value.trim();
+      if (!conteudo) return alert('Digite o conteúdo trabalhado.');
+      const res = await enviarParaGAS('salvarConteudo', { turma: turmaSelecionada, data, disciplina, conteudo, objetivos });
+      if (res.success) {
+        if (!db.conteudos[turmaSelecionada]) db.conteudos[turmaSelecionada] = [];
+        db.conteudos[turmaSelecionada].push({ data, disciplina, conteudo, objetivos });
+        document.getElementById('conteudoText').value = ''; document.getElementById('objetivosConteudo').value = '';
+        carregarConteudos(); mostrarToast('✅ Conteúdo salvo!', 'success');
+      } else mostrarToast('❌ ' + res.error, 'error');
+    }
+
+    function carregarObservacoes() {
+      const regs = db.observacoes[turmaSelecionada] || [];
+      document.getElementById('registrosObservacoes').innerHTML = regs.length ? getUltimosRegistros(regs).map(o => `<div class="registro-item"><div class="data">✏️ ${o.data} — ${escapeHtml(o.aluno)} (${o.tipo})</div><div class="conteudo">${escapeHtml(o.observacao)}</div></div>`).join('') : '<p class="text-xs text-slate-400">Nenhuma observação registrada.</p>';
+    }
+
+    async function salvarObservacao() {
+      if (!turmaSelecionada) return alert('Selecione uma turma.');
+      const data = formatarDataParaPlanilha(document.getElementById('dataObservacao').value) || getDataAtualFormatada();
+      const aluno = document.getElementById('alunoObservacao').value, observacao = document.getElementById('observacaoText').value.trim(), tipo = document.getElementById('tipoObservacao').value;
+      if (!observacao) return alert('Digite a observação.');
+      const res = await enviarParaGAS('salvarObservacao', { turma: turmaSelecionada, data, aluno, observacao, tipo });
+      if (res.success) {
+        if (!db.observacoes[turmaSelecionada]) db.observacoes[turmaSelecionada] = [];
+        db.observacoes[turmaSelecionada].push({ data, aluno, observacao, tipo });
+        document.getElementById('observacaoText').value = '';
+        carregarObservacoes(); mostrarToast('✅ Observação salva!', 'success');
+      } else mostrarToast('❌ ' + res.error, 'error');
+    }
+
+    function carregarAlunosSelects() {
+      if (!turmaSelecionada) return;
+      const opts = getAlunosByTurma(turmaSelecionada, true).map(a => `<option value="${escapeHtml(a.nome)}">${escapeHtml(a.nome)}</option>`).join('');
+      ['alunoRelatorioPreencher', 'alunoObservacao'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = opts; });
+    }
+
+    function carregarRelatorios() {
+      carregarAlunosSelects();
+      const sols = db.solicitacoes.filter(s => s.turma === turmaSelecionada && s.status === 'Pendente');
+      document.getElementById('solicitacoesRelatorios').innerHTML = sols.length ? sols.map(s => `<div class="registro-item" style="border-left-color:#ed8936"><div class="data">📄 ${escapeHtml(s.aluno)} (${s.tipo})</div>
+        <button onclick="prepararRelatorio('${s.aluno.replace(/'/g,"\\'")}','${s.bimestre}','${s.tipo}')" class="mt-1 px-2.5 py-1 bg-indigo-600 text-white rounded text-xs font-semibold">✏️ Preencher</button></div>`).join('') : '<p class="text-xs text-slate-400">Nenhuma solicitação pendente.</p>';
+      const envs = db.relatoriosPreenchidos.filter(r => r.turma === turmaSelecionada && r.professor === currentUser.nome);
+      document.getElementById('relatoriosEnviados').innerHTML = envs.length ? getUltimosRegistros(envs).map(r => `<div class="registro-item" style="border-left-color:#10b981"><div class="data">📤 ${escapeHtml(r.aluno)} (${r.bimestre}º Bim) • ${r.dataEnvio || r.data}</div></div>`).join('') : '<p class="text-xs text-slate-400">Nenhum relatório enviado.</p>';
+    }
+
+    function prepararRelatorio(aluno, bimestre, tipo) {
+      document.getElementById('alunoRelatorioPreencher').value = aluno;
+      document.getElementById('bimestreRelatorioPreencher').value = bimestre;
+      document.getElementById('relatorioTexto').focus();
+    }
+
+    async function enviarRelatorioCoordenacao() {
+      if (!turmaSelecionada) return alert('Selecione uma turma.');
+      const aluno = document.getElementById('alunoRelatorioPreencher').value, bimestre = document.getElementById('bimestreRelatorioPreencher').value;
+      const relatorioTexto = document.getElementById('relatorioTexto').value.trim();
+      if (!aluno || !relatorioTexto) return alert('Selecione o aluno e digite o relatório.');
+      const tipo = (relatorioTexto.toLowerCase().includes('falt') || relatorioTexto.toLowerCase().includes('nota')) ? 'administrativo' : 'pedagogico';
+      const payload = { turma: turmaSelecionada, aluno, bimestre, tipo, professor: currentUser.nome, notas: '', media: calcularMediaGeralAluno(turmaSelecionada, aluno).toFixed(1), presenca: '0', observacoes: '', recomendacao: '', conteudo: relatorioTexto, dataGeracao: getDataAtualFormatada() };
+      const res = await enviarParaGAS('enviarRelatorio', payload);
+      if (res.success) {
+        const idRel = `REL_${Date.now()}_${aluno.replace(/\s/g, '')}`;
+        db.relatoriosPreenchidos.push({ ...payload, relatorio: relatorioTexto, data: payload.dataGeracao, dataEnvio: payload.dataGeracao, status: 'Enviado', ID_Relatorio: idRel });
+        document.getElementById('relatorioTexto').value = '';
+        carregarRelatorios(); mostrarToast('✅ Relatório enviado para a coordenação!', 'success');
+      } else mostrarToast('❌ ' + res.error, 'error');
+    }
+
+    // ==================== [BLOCO 26] COORDENAÇÃO PEDAGÓGICA ====================
+    function renderVisaoGeralTurmas() {
+      document.getElementById('visaoGeralTurmas').innerHTML = (escolaData.turmas || []).map(t => {
+        const als = getAlunosByTurma(t, true);
+        let sm = 0, cm = 0; als.forEach(a => { const m = calcularMediaGeralAluno(t, a.nome); if (m > 0) { sm += m; cm++; } });
+        let profNome = 'Não atribuído';
+        for (const [pid, ts] of Object.entries(db.atribuicoes)) if (ts.includes(t)) { profNome = getProfessorById(pid)?.nome || profNome; break; }
+        const pend = db.solicitacoes.filter(s => s.turma === t && s.status === 'Pendente').length;
+        const env = db.relatoriosPreenchidos.filter(r => r.turma === t).length;
+        return `<tr><td class="p-3 font-bold">${labelTurma(t)}</td><td class="p-3">${escapeHtml(profNome)}</td><td class="p-3">${cm ? (sm / cm).toFixed(1) : '0.0'}</td><td class="p-3">-</td><td class="p-3">${pend}</td><td class="p-3">${env}</td><td class="p-3"><button onclick="alert('Turma: ${labelTurma(t)} — ${als.length} alunos ativos')" class="px-2 py-1 bg-indigo-100 text-indigo-700 rounded text-xs">👁️ Ver</button></td></tr>`;
+      }).join('');
+    }
+
+    function carregarProfessoresAtribuicao() {
+      document.getElementById('professorSelect').innerHTML = '<option value="">-- Selecione --</option>' + (escolaData.professores || []).map(p => `<option value="${p.id}">${escapeHtml(p.nome)} (${p.vinculo})</option>`).join('');
+      document.getElementById('professoresAtribuidos').innerHTML = (escolaData.professores || []).map(p => {
+        const ts = getTurmasByProfessor(p.id);
+        return `<div class="professor-item"><strong>${escapeHtml(p.nome)}</strong><div class="especialidade">${escapeHtml(p.vinculo)} • ${escapeHtml(p.tipo)}</div><div>${ts.length ? ts.map(t => `<span class="turma-tag">${labelTurma(t)}</span>`).join('') : '<span class="text-xs text-slate-400">Sem turmas</span>'}</div></div>`;
+      }).join('');
+    }
+
+    function carregarTurmasSelect() {
+      document.getElementById('turmaSelect').innerHTML = '<option value="">-- Selecione --</option>' + (escolaData.turmas || []).map(t => `<option value="${t}">${labelTurma(t)}</option>`).join('');
+    }
+
+    async function atribuirTurma() {
+      const profId = document.getElementById('professorSelect').value, turma = document.getElementById('turmaSelect').value;
+      const prof = getProfessorById(profId);
+      if (!prof || !turma) return alert('Selecione professor e turma.');
+      const res = await enviarParaGAS('atribuirTurma', { professorId: profId, professorNome: prof.nome, tipo: prof.tipo || 'Regente', turma, dataAtribuicao: getDataAtualFormatada() });
+      if (res.success) {
+        if (!db.atribuicoes[profId]) db.atribuicoes[profId] = [];
+        if (!db.atribuicoes[profId].includes(turma)) db.atribuicoes[profId].push(turma);
+        carregarProfessoresAtribuicao(); renderVisaoGeralTurmas();
+        mostrarToast(`✅ Turma atribuída a ${prof.nome}!`, 'success');
+      }
+    }
+
+    async function removerTurma() {
+      const profId = document.getElementById('professorSelect').value, turma = document.getElementById('turmaSelect').value;
+      if (!profId || !turma || !confirm('Remover esta atribuição?')) return;
+      const res = await enviarParaGAS('removerTurma', { professorId: profId, turma });
+      if (res.success) {
+        db.atribuicoes[profId] = (db.atribuicoes[profId] || []).filter(t => t !== turma);
+        carregarProfessoresAtribuicao(); renderVisaoGeralTurmas();
+        mostrarToast('✅ Turma removida.', 'success');
+      }
+    }
+
+    function carregarSolicitacaoTurmas() {
+      const sel = document.getElementById('solicitarTurma');
+      sel.innerHTML = '<option value="">-- Selecione --</option>' + (escolaData.turmas || []).map(t => `<option value="${t}">${labelTurma(t)}</option>`).join('');
+      sel.onchange = () => {
+        const als = sel.value ? getAlunosByTurma(sel.value, true) : [];
+        document.getElementById('solicitarAluno').innerHTML = '<option value="">-- Selecione --</option>' + als.map(a => `<option value="${escapeHtml(a.nome)}">${escapeHtml(a.nome)}</option>`).join('');
+      };
+    }
+
+    async function solicitarRelatorio() {
+      const turma = document.getElementById('solicitarTurma').value, aluno = document.getElementById('solicitarAluno').value, tipo = document.getElementById('solicitarTipo').value;
+      if (!turma || !aluno) return alert('Selecione turma e aluno.');
+      let professor = '';
+      for (const [pid, ts] of Object.entries(db.atribuicoes)) if (ts.includes(turma)) { professor = getProfessorById(pid)?.nome || ''; break; }
+      const dataSolicitacao = getDataAtualFormatada();
+      const res = await enviarParaGAS('solicitarRelatorio', { turma, aluno, bimestre: 'anual', tipo, professor, dataSolicitacao });
+      if (res.success) {
+        db.solicitacoes.push({ turma, aluno, bimestre: 'anual', tipo, data: dataSolicitacao, status: 'Pendente' });
+        renderSolicitacoes(); renderVisaoGeralTurmas(); mostrarToast('✅ Relatório solicitado!', 'success');
+      }
+    }
+
+    function renderSolicitacoes() {
+      document.getElementById('listaSolicitacoes').innerHTML = db.solicitacoes.length ? db.solicitacoes.slice().reverse().map(s => `<div class="registro-item"><div class="data">📄 ${labelTurma(s.turma)} — ${escapeHtml(s.aluno)}</div><div class="conteudo">${s.tipo} • ${s.data} <span class="status-badge ${s.status === 'Concluído' ? 'concluido' : 'pendente'}">${s.status}</span></div></div>`).join('') : '<p class="text-xs text-slate-400">Nenhuma solicitação.</p>';
+    }
+
+    function carregarFiltrosRelatorios() {
+      document.getElementById('filtroTurma').innerHTML = '<option value="">Todas as Turmas</option>' + (escolaData.turmas || []).map(t => `<option value="${t}">${labelTurma(t)}</option>`).join('');
+      const profs = [...new Set(db.relatoriosPreenchidos.map(r => r.professor))].filter(Boolean);
+      document.getElementById('filtroProfessor').innerHTML = '<option value="">Todos os Professores</option>' + profs.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+    }
+
+    function filtrarRelatorios() {
+      const t = document.getElementById('filtroTurma').value, tp = document.getElementById('filtroTipoRelatorio').value;
+      const p = document.getElementById('filtroProfessor').value, al = document.getElementById('filtroAluno').value.toLowerCase().trim();
+      let list = db.relatoriosPreenchidos || [];
+      if (t) list = list.filter(r => r.turma === t);
+      if (tp) list = list.filter(r => r.tipo === tp);
+      if (p) list = list.filter(r => r.professor === p);
+      if (al) list = list.filter(r => r.aluno.toLowerCase().includes(al));
+      const naoVistos = list.filter(r => !relatoriosVisualizados.has(r.ID_Relatorio || `${r.aluno}_${r.bimestre}_${r.professor}_${r.tipo || 'pedagogico'}`)).length;
+      document.getElementById('totalRelatorios').textContent = list.length;
+      document.getElementById('novosRelatorios').textContent = naoVistos;
+      document.getElementById('vistosRelatorios').textContent = list.length - naoVistos;
+      document.getElementById('listaRelatoriosRecebidos').innerHTML = list.length ? list.slice().reverse().map(r => {
+        const id = r.ID_Relatorio || `${r.aluno}_${r.bimestre}_${r.professor}_${r.tipo || 'pedagogico'}`;
+        const novo = !relatoriosVisualizados.has(id);
+        return `<div class="relatorio-card ${novo ? 'novo-relatorio' : ''}"><div class="relatorio-header"><div><b>${escapeHtml(r.aluno)}</b> (${labelTurma(r.turma)}) ${novo ? '<span class="status-badge novo">🆕 Novo</span>' : ''}</div><div class="relatorio-meta"><span>👨‍🏫 ${escapeHtml(r.professor)}</span><span>📅 ${r.dataEnvio || r.data}</span></div></div>
+          <div class="relatorio-corpo" id="corpo-${id}">${escapeHtml((r.relatorio || '').substring(0, 160))}${(r.relatorio || '').length > 160 ? '...' : ''}</div>
+          <div class="mt-2 flex gap-2"><button onclick="verRelatorioCompletoCoordenacao('${r.aluno.replace(/'/g,"\\'")}','${r.bimestre}','${r.professor.replace(/'/g,"\\'")}','${r.tipo}')" class="px-2.5 py-1 bg-indigo-600 text-white rounded text-xs">👁️ Ver Completo</button>
+          ${novo ? `<button onclick="marcarComoVisualizado('${id}')" class="px-2.5 py-1 bg-emerald-600 text-white rounded text-xs">✅ Marcar visto</button>` : ''}</div></div>`;
+      }).join('') : '<p class="text-xs text-slate-400 text-center py-6">Nenhum relatório encontrado.</p>';
+    }
+
+    function renderRelatoriosRecebidos() { filtrarRelatorios(); }
+
+    function verRelatorioCompletoCoordenacao(aluno, bimestre, professor, tipo) {
+      const r = db.relatoriosPreenchidos.find(x => x.aluno === aluno && String(x.bimestre) === String(bimestre) && x.professor === professor && x.tipo === tipo);
+      if (!r) return;
+      marcarRelatorioComoVisualizado(r.ID_Relatorio || `${aluno}_${bimestre}_${professor}_${tipo}`);
+      filtrarRelatorios();
+      document.getElementById('modalRelatorioContent').innerHTML = `<div id="relatorioParaImprimir" class="space-y-3">
+        <div class="text-center border-b pb-3"><h3 class="font-bold text-base">EMEF Cel. Aureliano Junqueira Franco</h3><p class="text-xs text-slate-500">Monte Azul Paulista — Relatório ${r.tipo === 'administrativo' ? 'Administrativo' : 'Pedagógico'}</p></div>
+        <div class="text-sm space-y-1"><div><b>Aluno:</b> ${escapeHtml(r.aluno)} | <b>Turma:</b> ${labelTurma(r.turma)}</div><div><b>Professor:</b> ${escapeHtml(r.professor)} | <b>Data:</b> ${getDataAtualFormatada()}</div></div>
+        <div class="p-3 bg-slate-50 rounded-lg border whitespace-pre-wrap text-sm">${escapeHtml(r.relatorio)}</div></div>`;
+      document.getElementById('modalRelatorio').classList.add('active');
+    }
+
+    function carregarDeclaracaoTurmas() {
+      const sel = document.getElementById('declaracaoTurma');
+      sel.innerHTML = '<option value="">-- Selecione --</option>' + (escolaData.turmas || []).map(t => `<option value="${t}">${labelTurma(t)}</option>`).join('');
+    }
+
+    function carregarAlunosDeclaracao() {
+      const t = document.getElementById('declaracaoTurma').value;
+      const als = t ? getAlunosByTurma(t, true) : [];
+      document.getElementById('declaracaoAluno').innerHTML = '<option value="">-- Selecione --</option>' + als.map(a => `<option value="${escapeHtml(a.nome)}">${a.numero || '-'} - ${escapeHtml(a.nome)}</option>`).join('');
+    }
+
+    function gerarDeclaracaoFrequencia() {
+      const t = document.getElementById('declaracaoTurma').value, al = document.getElementById('declaracaoAluno').value;
+      const d = getDadosAluno(t, al);
+      if (!d) return alert('Selecione turma e aluno.');
+      const ra = d.ra ? `${d.ra}${d.digra ? '-' + d.digra : ''}${d.ufra ? '/' + d.ufra : ''}` : '';
+      document.getElementById('declaracaoOutput').innerHTML = `<div id="declaracaoParaImprimir" class="bg-white p-8 rounded-xl border max-w-2xl mx-auto space-y-5 text-sm">
+        <div class="text-center"><h3 class="font-bold text-base">EMEF Cel. Aureliano Junqueira Franco</h3><p class="text-xs">Monte Azul Paulista</p><h4 class="font-bold mt-3 uppercase">Declaração de Frequência</h4></div>
+        <p class="text-justify leading-relaxed">Declaro para os devidos fins que o aluno <b>${escapeHtml(al)}</b>${ra ? `, RA ${ra},` : ''} está regularmente matriculado nesta instituição frequentando o <b>${escapeHtml(d.serie || labelTurma(t))}</b>.</p>
+        <p class="text-center pt-4">Monte Azul Paulista, ${getDataAtualExtenso()}</p>
+        <div class="text-center pt-8"><div class="w-56 border-t border-slate-800 mx-auto pt-1"><b>Geiza Cardozo Santos</b><div class="text-xs italic">Coordenadora Pedagógica</div></div></div>
+        <div class="text-center pt-3"><button onclick="imprimirDeclaracao()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-xs font-semibold">🖨️ Imprimir Declaração</button></div></div>`;
+    }
+
+    function imprimirDeclaracao() {
+      const c = document.getElementById('declaracaoParaImprimir');
+      if (!c) return;
+      const w = window.open('', '_blank', 'width=800,height=600');
+      w.document.write(`<html><head><title>Declaração</title><style>body{font-family:Arial,sans-serif;padding:40px}button{display:none}</style></head><body>${c.innerHTML}</body></html>`);
+      w.document.close(); w.print();
+    }
+
+    function imprimirRelatorioModal() {
+      const c = document.getElementById('relatorioParaImprimir');
+      if (!c) return;
+      const w = window.open('', '_blank', 'width=800,height=600');
+      w.document.write(`<html><head><title>Relatório</title><style>body{font-family:Arial,sans-serif;padding:40px}</style></head><body>${c.innerHTML}</body></html>`);
+      w.document.close(); w.print();
+    }
+
+    // ==================== [BLOCO 27] DIREÇÃO GERENCIAL ====================
+    function renderStatsGerenciais() {
+      let totAl = 0; escolaData.turmas.forEach(t => totAl += getAlunosByTurma(t, true).length);
+      document.getElementById('statsGerenciais').innerHTML = `
+        <div class="stat-card border-l-4 border-l-indigo-600"><div class="stat-number">${totAl}</div><div class="stat-label">Alunos Ativos</div></div>
+        <div class="stat-card border-l-4 border-l-sky-500"><div class="stat-number">${escolaData.turmas.length}</div><div class="stat-label">Turmas</div></div>
+        <div class="stat-card border-l-4 border-l-purple-500"><div class="stat-number">${escolaData.professores.length}</div><div class="stat-label">Professores</div></div>
+        <div class="stat-card border-l-4 border-l-amber-500"><div class="stat-number">${(db.atestados || []).length}</div><div class="stat-label">Atestados</div></div>`;
+    }
+
+    function gerarRelatorioGeral() {
+      document.getElementById('relatorioConsolidado').innerHTML = `<div class="p-4 bg-slate-50 rounded-xl border text-xs space-y-1"><b>📊 Relatório Geral (${getDataAtualFormatada()})</b><div>Turmas: <b>${escolaData.turmas.length}</b> | Professores: <b>${escolaData.professores.length}</b> | Relatórios: <b>${db.relatoriosPreenchidos.length}</b></div></div>`;
+    }
+    function gerarRelatorioPorTurma() {
+      document.getElementById('relatorioConsolidado').innerHTML = (escolaData.turmas || []).map(t => `<div class="p-3 bg-slate-50 rounded-lg border text-xs mb-2"><b>${labelTurma(t)}</b> — ${getAlunosByTurma(t, true).length} alunos ativos</div>`).join('');
+    }
+    function gerarRelatorioPorProfessor() {
+      document.getElementById('relatorioConsolidado').innerHTML = (escolaData.professores || []).map(p => `<div class="p-3 bg-slate-50 rounded-lg border text-xs mb-2"><b>${escapeHtml(p.nome)}</b> — Turmas: ${getTurmasByProfessor(p.id).map(labelTurma).join(', ') || 'Nenhuma'}</div>`).join('');
+    }
+
+    function carregarTurmasDirecao() {
+      const sel = document.getElementById('direcaoTurma');
+      sel.innerHTML = '<option value="">-- Selecione --</option>' + (escolaData.turmas || []).map(t => `<option value="${t}">${labelTurma(t)}</option>`).join('');
+      sel.onchange = () => {
+        const als = sel.value ? getAlunosByTurma(sel.value, true) : [];
+        document.getElementById('direcaoAluno').innerHTML = '<option value="">-- Selecione --</option>' + als.map(a => `<option value="${escapeHtml(a.nome)}">${escapeHtml(a.nome)}</option>`).join('');
+      };
+    }
+
+    function visualizarRelatorioAluno() {
+      const t = document.getElementById('direcaoTurma').value, al = document.getElementById('direcaoAluno').value;
+      if (!t || !al) return alert('Selecione turma e aluno.');
+      const html = `<div id="relatorioParaImprimir" class="p-4 bg-slate-50 rounded-xl border space-y-2 text-sm">
+        <h4 class="font-bold">📄 Relatório Individual — ${escapeHtml(al)}</h4>
+        <div><b>Turma:</b> ${labelTurma(t)} | <b>Média Geral:</b> ${calcularMediaGeralAluno(t, al).toFixed(1)}</div></div>`;
+      document.getElementById('relatorioAlunoCompleto').innerHTML = html;
+      document.getElementById('modalRelatorioContent').innerHTML = html;
+      document.getElementById('modalRelatorio').classList.add('active');
+    }
+
+    // ==================== [BLOCO 28] ENVIO DE ARQUIVOS ENTRE USUÁRIOS ====================
+    let arquivoEquipeSelecionado = null;
+
+    function getListaEquipe() {
+      const fixos = [
+        { nome: 'DIREÇÃO', cargo: 'direcao' },
+        { nome: 'VICE-DIREÇÃO', cargo: 'vice-direcao' },
+        { nome: 'SECRETARIA ESCOLAR', cargo: 'secretaria' },
+        { nome: 'COORDENAÇÃO PEDAGÓGICA', cargo: 'coordenacao' }
+      ];
+      const profs = (escolaData.professores || []).filter(p => p.status === 'ATIVO').map(p => ({ nome: p.nome, cargo: p.tipo || 'Professor' }));
+      return [...fixos, ...profs].filter(u => normalizarNome(u.nome) !== normalizarNome(currentUser.nome));
+    }
+
+    function popularDestinatariosArquivos() {
+      const sel = document.getElementById('arquivoDestinatarios');
+      if (!sel) return;
+      sel.innerHTML = '<option value="__TODOS__">👥 Toda a Equipe Escolar</option>' +
+        getListaEquipe().map(u => `<option value="${escapeHtml(u.nome)}">${escapeHtml(u.nome)} (${escapeHtml(u.cargo)})</option>`).join('');
+    }
+
+    function selecionarArquivoEquipe(ev) {
+      const f = ev.target.files?.[0];
+      if (!f) return;
+      if (f.size > 15 * 1024 * 1024) return mostrarToast('⚠️ Arquivo excede 15MB.', 'warning');
+      arquivoEquipeSelecionado = f;
+      const box = document.getElementById('arquivoPreviewBox');
+      box.classList.remove('hidden');
+      box.innerHTML = `<div class="p-2.5 bg-indigo-50 border border-indigo-200 rounded-lg text-xs flex justify-between items-center">
+        <span>📄 <b>${escapeHtml(f.name)}</b> (${(f.size / 1024).toFixed(1)} KB)</span>
+        <button type="button" onclick="arquivoEquipeSelecionado=null;document.getElementById('arquivoPreviewBox').classList.add('hidden');document.getElementById('btnEnviarArquivoEquipe').disabled=true;" class="text-rose-600 font-bold">✕</button>
+      </div>`;
+      document.getElementById('btnEnviarArquivoEquipe').disabled = false;
+    }
+
+    async function enviarArquivoEquipe() {
+      if (!arquivoEquipeSelecionado) return;
+      const sel = Array.from(document.getElementById('arquivoDestinatarios').selectedOptions).map(o => o.value);
+      const destinatarios = sel.includes('__TODOS__') ? getListaEquipe().map(u => u.nome) : sel;
+      if (!destinatarios.length) return alert('Selecione ao menos um destinatário.');
+
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const base64 = String(reader.result).split(',')[1];
+        const msg = document.getElementById('arquivoMensagem').value.trim();
+        const res = await enviarParaGAS('uploadArquivoEquipe', {
+          remetente: currentUser.nome, remetenteCargo: currentUser.cargo,
+          destinatarios, mensagem: msg, nomeArquivo: arquivoEquipeSelecionado.name,
+          mimeType: arquivoEquipeSelecionado.type, file: base64, data: getDataAtualFormatada()
+        });
+        if (res.success) {
+          destinatarios.forEach(d => db.arquivosEquipe.push({
+            id: 'ARQ_' + Date.now(), remetente: currentUser.nome, remetenteCargo: currentUser.cargo,
+            destinatario: d, nome: arquivoEquipeSelecionado.name, url: res.url || '', mensagem: msg, data: getDataAtualFormatada()
+          }));
+          arquivoEquipeSelecionado = null;
+          document.getElementById('arquivoInputFile').value = '';
+          document.getElementById('arquivoMensagem').value = '';
+          document.getElementById('arquivoPreviewBox').classList.add('hidden');
+          document.getElementById('btnEnviarArquivoEquipe').disabled = true;
+          carregarArquivosEquipe();
+          mostrarToast('✅ Arquivo enviado para a equipe!', 'success');
+        } else mostrarToast('❌ Erro ao enviar arquivo.', 'error');
+      };
+      reader.readAsDataURL(arquivoEquipeSelecionado);
+    }
+
+    function mudarAbaArquivos(aba, btn) {
+      document.getElementById('arquivosRecebidosLista').classList.toggle('hidden', aba !== 'recebidos');
+      document.getElementById('arquivosEnviadosLista').classList.toggle('hidden', aba !== 'enviados');
+      btn.parentElement.querySelectorAll('.sub-tab').forEach(b => { b.classList.remove('active'); b.classList.add('text-slate-500'); });
+      btn.classList.add('active'); btn.classList.remove('text-slate-500');
+    }
+
+    function carregarArquivosEquipe() {
+      const eu = normalizarNome(currentUser.nome);
+      const recebidos = (db.arquivosEquipe || []).filter(a => normalizarNome(a.destinatario) === eu || a.destinatario === 'TODOS');
+      const enviados = (db.arquivosEquipe || []).filter(a => normalizarNome(a.remetente) === eu);
+
+      const renderItem = (a, ehEnv) => `<div class="p-3 bg-slate-50 rounded-xl border flex justify-between items-center gap-3">
+        <div class="min-w-0">
+          <div class="font-bold text-xs text-slate-800 truncate">📎 ${escapeHtml(a.nome)}</div>
+          <div class="text-[11px] text-slate-500">${ehEnv ? 'Para: ' + escapeHtml(a.destinatario) : 'De: ' + escapeHtml(a.remetente)} • ${a.data || ''}</div>
+          ${a.mensagem ? `<div class="text-xs text-slate-600 mt-1">${escapeHtml(a.mensagem)}</div>` : ''}
+        </div>
+        ${a.url ? `<a href="${escapeHtml(a.url)}" target="_blank" class="px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-semibold flex-shrink-0">Abrir</a>` : ''}
+      </div>`;
+
+      document.getElementById('arquivosRecebidosLista').innerHTML = recebidos.length ? recebidos.slice().reverse().map(a => renderItem(a, false)).join('') : '<p class="text-slate-400 text-xs text-center py-6">Nenhum arquivo recebido.</p>';
+      document.getElementById('arquivosEnviadosLista').innerHTML = enviados.length ? enviados.slice().reverse().map(a => renderItem(a, true)).join('') : '<p class="text-slate-400 text-xs text-center py-6">Nenhum arquivo enviado.</p>';
+    }
+
+    // ==================== [BLOCO 29] CHAT INTERNO DA EQUIPE & NOTIFICAÇÕES ====================
+    const CHAT = { aberto: false, contatoAtual: null, contatos: [], mensagens: [], usuario: null, perfil: null, poll: null, enviando: false };
+
+    function chatInit(nome, cargo) {
+      CHAT.usuario = normalizarNome(nome); CHAT.perfil = cargo;
+      document.getElementById('chatFloatBtn').classList.remove('hidden');
+      carregarContatosChat();
+      if (CHAT.poll) clearInterval(CHAT.poll);
+      CHAT.poll = setInterval(() => { if (CHAT.usuario) carregarContatosChat(); }, 10000);
+    }
+
+    function chatLogout() {
+      if (CHAT.poll) clearInterval(CHAT.poll);
+      CHAT.usuario = null; CHAT.aberto = false; CHAT.contatoAtual = null;
+      document.getElementById('chatFloatBtn').classList.add('hidden');
+      document.getElementById('chatPanel').classList.remove('open');
+    }
+
+    function chatToggle() {
+      CHAT.aberto = !CHAT.aberto;
+      document.getElementById('chatPanel').classList.toggle('open', CHAT.aberto);
+      if (CHAT.aberto) carregarContatosChat();
+    }
+
+    function chatVoltarListaMobile() { document.getElementById('chatPanel')?.classList.remove('mobile-in-chat'); }
+
+    function carregarContatosChat() {
+      if (!CHAT.usuario) return;
+      const linhas = dadosPlanilha.chat || [];
+      const unreadMap = {};
+      linhas.forEach(r => {
+        const de = normalizarNome(r.DeNome || r.DeUsuario || ''), para = normalizarNome(r.ParaNome || r.ParaUsuario || '');
+        const lida = ['SIM', 'TRUE', '1'].includes(texto(r.Lida).toUpperCase());
+        if (para === CHAT.usuario && de !== CHAT.usuario && !lida) unreadMap[de] = (unreadMap[de] || 0) + 1;
+      });
+      CHAT.contatos = getListaEquipe().map(u => ({ ...u, naoLidas: unreadMap[normalizarNome(u.nome)] || 0 }));
+      const total = CHAT.contatos.reduce((s, c) => s + c.naoLidas, 0);
+      const b = document.getElementById('chatFloatBadge');
+      if (b) { if (total > 0) { b.textContent = total; b.classList.remove('hidden'); } else b.classList.add('hidden'); }
+      renderContatosChat();
+      renderNotificacoesPainel();
+    }
+
+    function renderContatosChat() {
+      const q = (document.getElementById('chatBuscaContato')?.value || '').toLowerCase();
+      const lista = CHAT.contatos.filter(c => c.nome.toLowerCase().includes(q) || c.cargo.toLowerCase().includes(q));
+      document.getElementById('chatContatosLista').innerHTML = lista.map(c => {
+        const ativo = CHAT.contatoAtual?.nome === c.nome, tem = c.naoLidas > 0;
+        return `<div onclick="chatAbrirContato('${c.nome.replace(/'/g,"\\'")}','${escapeHtml(c.cargo)}')" class="flex items-center gap-2 p-2 rounded-lg cursor-pointer hover:bg-slate-200 ${ativo ? 'bg-indigo-100' : ''} ${tem ? 'chat-contato-nao-lida' : ''}">
+          <div class="w-8 h-8 rounded-full ${tem ? 'bg-rose-600' : 'bg-indigo-600'} text-white text-xs font-bold flex items-center justify-center flex-shrink-0">${c.nome[0]}</div>
+          <div class="flex-1 min-w-0"><div class="font-semibold text-xs truncate">${escapeHtml(c.nome)}</div><div class="text-[10px] text-slate-500 uppercase truncate">${escapeHtml(c.cargo)}</div></div>
+          ${tem ? `<span class="bg-rose-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">${c.naoLidas}</span>` : ''}
+        </div>`;
+      }).join('') || '<p class="text-xs text-slate-400 p-2">Sem contatos.</p>';
+    }
+
+    function chatAbrirContato(nome, cargo) {
+      CHAT.contatoAtual = { nome, cargo };
+      document.getElementById('chatPanel')?.classList.add('mobile-in-chat');
+      document.getElementById('chatVazio').classList.add('hidden');
+      document.getElementById('chatConversa').classList.remove('hidden');
+      document.getElementById('chatComTitulo').textContent = nome;
+      document.getElementById('chatComSubtitulo').textContent = cargo;
+      document.getElementById('chatComAvatar').textContent = nome[0];
+      renderMensagensChatLocal();
+    }
+
+    function renderMensagensChatLocal() {
+      if (!CHAT.contatoAtual) return;
+      const eu = CHAT.usuario, ele = normalizarNome(CHAT.contatoAtual.nome);
+      const msgs = (dadosPlanilha.chat || []).filter(r => {
+        const de = normalizarNome(r.DeNome || r.DeUsuario || ''), para = normalizarNome(r.ParaNome || r.ParaUsuario || '');
+        return (de === eu && para === ele) || (de === ele && para === eu);
+      });
+      const box = document.getElementById('chatMensagens');
+      box.innerHTML = msgs.length ? msgs.map(m => {
+        const minha = normalizarNome(m.DeNome || m.DeUsuario || '') === eu;
+        return `<div class="max-w-[78%] flex flex-col ${minha ? 'self-end items-end' : 'self-start'}">
+          <div class="px-3 py-2 rounded-xl text-xs ${minha ? 'bg-indigo-600 text-white' : 'bg-white border text-slate-800'}">${escapeHtml(m.Mensagem || '')}</div>
+          <span class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(m.Data || '')}</span></div>`;
+      }).join('') : '<p class="text-center text-xs text-slate-400 my-auto">Inicie a conversa! 👋</p>';
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function enviarMensagemChatSubmit(e) {
+      e.preventDefault();
+      if (CHAT.enviando || !CHAT.contatoAtual) return;
+      const inp = document.getElementById('chatInputMsg'), txt = inp.value.trim();
+      if (!txt) return;
+      CHAT.enviando = true; inp.value = '';
+      const reg = { DeNome: currentUser.nome, DePerfil: currentUser.cargo, ParaNome: CHAT.contatoAtual.nome, ParaPerfil: CHAT.contatoAtual.cargo, Mensagem: txt, Data: getDataAtualFormatada(), Lida: 'NAO' };
+      dadosPlanilha.chat.push(reg);
+      renderMensagensChatLocal();
+      await enviarParaGAS('enviarMensagemChat', reg);
+      CHAT.enviando = false;
+    }
+
+    function toggleNotifPanel() { document.getElementById('notifPanel').classList.toggle('hidden'); renderNotificacoesPainel(); }
+    function limparNotificacoesPainel() { carregarDadosPlanilha(); }
+
+    function renderNotificacoesPainel() {
+      const totalChat = CHAT.contatos.reduce((s, c) => s + (c.naoLidas || 0), 0);
+      const totalRel = currentUser.cargo === 'coordenacao' ? relatoriosNaoVisualizados.size : 0;
+      const tot = totalChat + totalRel;
+      const b = document.getElementById('notifBadge');
+      if (b) { if (tot > 0) { b.textContent = tot; b.classList.remove('hidden'); } else b.classList.add('hidden'); }
+      const list = document.getElementById('notifList');
+      if (!list) return;
+      let html = '';
+      if (totalRel > 0) html += `<div onclick="navegar('coordenacao');document.getElementById('notifPanel').classList.add('hidden')" class="p-3 text-xs bg-amber-50 cursor-pointer"><b>📋 ${totalRel} novo(s) relatório(s)</b><div class="text-slate-600">Clique para visualizar na Coordenação</div></div>`;
+      CHAT.contatos.filter(c => c.naoLidas > 0).forEach(c => {
+        html += `<div onclick="document.getElementById('notifPanel').classList.add('hidden');if(!CHAT.aberto)chatToggle();chatAbrirContato('${c.nome.replace(/'/g,"\\'")}','${escapeHtml(c.cargo)}')" class="p-3 text-xs bg-indigo-50 cursor-pointer"><b>📩 ${escapeHtml(c.nome)}</b><div class="text-slate-600">${c.naoLidas} nova(s) mensagem(ns)</div></div>`;
+      });
+      list.innerHTML = html || '<div class="p-6 text-center text-xs text-slate-400">Nenhuma notificação pendente.</div>';
+    }
+
+    // ==================== [BLOCO 30] MODAIS, BOOT INICIAL & POLLING ====================
+    function fecharModal(id) { document.getElementById(id)?.classList.remove('active'); }
+
+    document.addEventListener('click', e => {
+      if (e.target.classList.contains('modal-overlay')) e.target.classList.remove('active');
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const hoje = new Date().toISOString().split('T')[0];
+      ['dataPresenca', 'dataObservacao', 'dataConteudo'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) { el.value = hoje; el.max = hoje; }
+      });
+      carregarRelatoriosVisualizados();
+      setTimeout(() => carregarDadosPlanilha(), 400);
+    });
+
+    setInterval(async () => {
+      if (!currentUser.cargo) return;
+      await Promise.all([
+        carregarAbaEspecifica(SHEET_CONFIG.abas.chat, 'chat'),
+        carregarAbaEspecifica(SHEET_CONFIG.abas.arquivosEquipe, 'arquivosEquipe'),
+        ...(currentUser.cargo === 'coordenacao' ? [carregarAbaEspecifica(SHEET_CONFIG.abas.relatoriosGerados, 'relatoriosGerados')] : [])
+      ]);
+      atualizarBancoDados();
+      carregarRelatoriosVisualizados();
+      atualizarNotificacoes();
+      carregarContatosChat();
+      if (CHAT.aberto && CHAT.contatoAtual) renderMensagensChatLocal();
+    }, 30000);
+  </script>
+</body>
+</html>
