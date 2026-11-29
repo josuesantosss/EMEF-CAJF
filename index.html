@@ -4,7 +4,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="app-version" content="v2.7">
+  <meta name="app-version" content="v2.9">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo.png">
   <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -152,9 +154,11 @@
   <div id="loginContainer" class="login-bg fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8">
       <div class="flex items-center gap-3 mb-6">
-        <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-[#252338] to-[#7c2d45] text-white flex items-center justify-center text-2xl shadow">🏫</div>
+        <div class="w-14 h-14 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-1 shadow-sm flex-shrink-0 overflow-hidden">
+          <img src="logo.png" alt="Logo EMEB Cel. Aureliano Junqueira Franco" class="w-full h-full object-contain">
+        </div>
         <div>
-          <h1 class="text-lg font-bold text-slate-800 leading-tight">EMEF Cel. Aureliano</h1>
+          <h1 class="text-lg font-bold text-slate-800 leading-tight">EMEB Cel. Aureliano</h1>
           <p class="text-xs text-slate-500">Gestão Escolar — Fundamental I</p>
         </div>
       </div>
@@ -200,9 +204,11 @@
 
     <aside id="sidebar" class="sidebar w-64 text-slate-200 flex flex-col flex-shrink-0 shadow-xl z-30 transition-all">
       <div class="p-4 bg-white text-slate-800 flex items-center gap-3 border-b">
-        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-[#252338] to-[#7c2d45] text-white flex items-center justify-center text-lg shadow flex-shrink-0">🏫</div>
+        <div class="w-11 h-11 rounded-lg bg-white border border-slate-200 flex items-center justify-center p-0.5 shadow-xs flex-shrink-0 overflow-hidden">
+          <img src="logo.png" alt="Logo EMEB Cel. Aureliano Junqueira Franco" class="w-full h-full object-contain">
+        </div>
         <div class="overflow-hidden flex-1">
-          <h1 class="font-bold text-sm leading-tight truncate">EMEF Aureliano</h1>
+          <h1 class="font-bold text-sm leading-tight truncate">EMEB Aureliano</h1>
           <span id="sidebarPerfilBadge" class="text-[11px] text-[#7c2d45] font-semibold uppercase block truncate">Fundamental I</span>
         </div>
         <button onclick="toggleSidebarMobile(false)" aria-label="Fechar menu" class="lg:hidden text-slate-400 hover:text-slate-700 p-1 text-lg leading-none">
