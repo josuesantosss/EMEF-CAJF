@@ -1,0 +1,1460 @@
+<!-- ==================== [BLOCO 01] HEAD & DEPENDÊNCIAS ==================== -->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<!-- ==================== [BLOCO 02] ESTILOS GERAIS, SIDEBAR, CHAT & RESPONSIVIDADE ==================== -->
+  <style>
+    body { font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif; background-color: #f4f5f9; }
+    .sidebar { background: linear-gradient(180deg, #252338 0%, #2d233a 65%, #4a1c2d 100%); }
+    .login-bg { background: linear-gradient(135deg, #252338 0%, #4a1c2d 55%, #667eea 100%); }
+    .nav-item.active { background-color: rgba(255, 255, 255, 0.14); border-left: 4px solid #f43f5e; font-weight: 600; color: #fff; }
+    .sub-tab.active, .toggle-btn.active { border-bottom: 2px solid #7c2d45; color: #7c2d45; font-weight: 700; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+
+    /* Badges de Status (compatibilidade com funções originais) */
+    .status-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 700; }
+    .status-badge.concluido { background: #d1fae5; color: #065f46; }
+    .status-badge.pendente { background: #fef3c7; color: #92400e; }
+    .status-badge.inativo { background: #f1f5f9; color: #64748b; }
+    .status-badge.remanejado { background: #e0e7ff; color: #3730a3; }
+    .status-badge.transferido { background: #fee2e2; color: #991b1b; }
+    .status-badge.atestado { background: #ffedd5; color: #9a3412; }
+    .status-badge.novo { background: #fee2e2; color: #b91c1c; }
+
+    /* Cards & Itens dinâmicos gerados pelo JS */
+    .turma-item { background: #fff; border: 2px solid #e2e8f0; border-radius: 12px; padding: 14px; cursor: pointer; transition: all 0.15s; display: flex; flex-direction: column; gap: 4px; font-weight: 700; color: #1e293b; }
+    .turma-item:hover { border-color: #6366f1; transform: translateY(-1px); }
+    .turma-item.selected { border-color: #7c2d45; background: #fdf2f8; }
+    .turma-item .ano { font-size: 11px; font-weight: 500; color: #64748b; }
+    .turma-item .status { font-size: 11px; font-weight: 600; color: #059669; }
+
+    .registro-item { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #4f46e5; border-radius: 10px; padding: 12px; margin-bottom: 8px; font-size: 13px; }
+    .registro-item .data { font-weight: 700; color: #1e293b; margin-bottom: 4px; }
+    .registro-item .conteudo { color: #475569; }
+
+    .relatorio-card { background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #6366f1; border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+    .relatorio-card.novo-relatorio { border-left-color: #e11d48; background: #fff1f2; }
+    .relatorio-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px; }
+    .relatorio-meta { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; color: #64748b; }
+    .relatorio-corpo { margin-top: 8px; font-size: 13px; color: #334155; background: #f8fafc; padding: 10px; border-radius: 8px; white-space: pre-wrap; }
+
+    .professor-item { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; }
+    .professor-item .especialidade { font-size: 12px; color: #64748b; margin: 2px 0 8px; }
+    .turma-tag { display: inline-block; background: #e0e7ff; color: #3730a3; padding: 2px 10px; border-radius: 9999px; font-size: 11px; font-weight: 600; margin: 2px; }
+
+    .stat-card { background: #fff; padding: 16px; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+    .stat-icon { font-size: 20px; margin-bottom: 4px; }
+    .stat-number { font-size: 24px; font-weight: 800; color: #1e293b; }
+    .stat-label { font-size: 11px; font-weight: 600; color: #64748b; text-transform: uppercase; }
+
+    .nota-input { width: 76px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px 8px; text-align: center; font-weight: 600; }
+    .data-input, .dias-input { border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px 8px; font-size: 12px; }
+    .dias-input { width: 70px; text-align: center; }
+
+    /* Modais compatíveis com classe .active */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 70; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+    .modal-overlay.active { display: flex; }
+
+    /* Progress, Popups & Chat */
+    .progress-fill { transition: width 0.25s ease; position: relative; overflow: hidden; }
+    .progress-fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent); animation: shimmer 1.2s linear infinite; }
+    @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+    @keyframes pulseUnread { 0%,100% { transform: scale(1); } 50% { transform: scale(1.2); } }
+    .pulse-unread { animation: pulseUnread 1.2s infinite; }
+
+    .popup-notif { position: fixed; top: 80px; right: -420px; width: 360px; max-width: calc(100vw - 32px); background: #fff; border-radius: 12px; box-shadow: 0 15px 40px rgba(0,0,0,0.25); padding: 14px 16px; z-index: 13000; display: flex; gap: 12px; align-items: flex-start; border-left: 5px solid #4f46e5; transition: right 0.35s ease, opacity 0.3s; opacity: 0; }
+    .popup-notif.show { right: 20px; opacity: 1; }
+    .popup-notif.tipo-arquivo { border-left-color: #3b82f6; }
+    .popup-notif.tipo-mensagem { border-left-color: #8b5cf6; }
+    .popup-notif.tipo-relatorio { border-left-color: #ed8936; }
+
+    .chat-panel { position: fixed; right: 22px; bottom: 92px; width: 760px; max-width: calc(100vw - 24px); height: 540px; max-height: calc(100vh - 115px); background: #fff; border-radius: 16px; overflow: hidden; z-index: 9999; box-shadow: 0 20px 60px rgba(0,0,0,.28); display: none; border: 1px solid #e2e8f0; }
+    .chat-panel.open { display: flex; flex-direction: column; }
+    .chat-contato-nao-lida { background-color: #eff6ff !important; border-left: 4px solid #e11d48 !important; }
+
+    /* ================= RESPONSIVIDADE MOBILE & TABLET ================= */
+    body, #appShell { height: 100dvh !important; }
+    .overflow-x-auto, .overflow-auto { -webkit-overflow-scrolling: touch; }
+
+    @media (max-width: 1023px) {
+      #sidebar { position: fixed; inset: 0 auto 0 0; height: 100dvh; width: 270px; transform: translateX(-100%); transition: transform 0.25s ease; z-index: 60; }
+      #sidebar.mobile-open { transform: translateX(0); }
+      .secao { padding: 14px !important; }
+    }
+
+    @media (max-width: 720px) {
+      .chat-panel { right: 0; bottom: 0; width: 100vw; height: 100dvh; max-width: 100vw; max-height: 100dvh; border-radius: 0; }
+      .chat-sidebar { width: 100% !important; border-right: none !important; }
+      .chat-conversa-wrap { width: 100% !important; }
+      .chat-panel.mobile-in-chat .chat-sidebar { display: none !important; }
+      .chat-panel:not(.mobile-in-chat) .chat-conversa-wrap { display: none !important; }
+      #chatFloatBtn { right: 14px; bottom: 14px; width: 52px; height: 52px; font-size: 22px; }
+    }
+  </style>
+</head>
+<body class="h-screen overflow-hidden text-slate-800">
+
+<!-- ==================== [BLOCO 03] OVERLAYS DE LOADING, PROGRESSO & TOASTS ==================== -->
+  <div id="loadingOverlay" class="hidden fixed inset-0 bg-white/90 backdrop-blur-xs z-[9999] flex flex-col items-center justify-center">
+    <div class="w-12 h-12 border-4 border-[#7c2d45] border-t-transparent rounded-full animate-spin mb-4"></div>
+    <h3 class="font-bold text-slate-800 text-lg">Sincronizando com Google Sheets...</h3>
+    <p class="text-sm text-slate-500">Aguarde enquanto carregamos os dados da escola</p>
+  </div>
+
+  <div id="saveProgressOverlay" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[12000] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl">
+      <div class="flex items-center gap-3 mb-1">
+        <span id="saveProgressIcon" class="w-9 h-9 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg">💾</span>
+        <h3 id="saveProgressTitle" class="font-bold text-slate-800 text-base">Salvando...</h3>
+      </div>
+      <p id="saveProgressSub" class="text-xs text-slate-500 mb-4">Por favor, não feche esta janela.</p>
+      <div class="flex justify-between text-xs font-semibold text-slate-600 mb-1.5">
+        <span id="saveProgressStep">Preparando...</span>
+        <span id="saveProgressPct" class="text-indigo-600">1%</span>
+      </div>
+      <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
+        <div id="saveProgressFill" class="progress-fill h-full bg-gradient-to-r from-indigo-500 to-[#7c2d45] rounded-full" style="width:0%"></div>
+      </div>
+      <p id="saveProgressMsg" class="mt-2.5 text-xs text-slate-500 min-h-[16px]"></p>
+    </div>
+  </div>
+
+  <div id="popupContainer"></div>
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[11000] space-y-2"></div>
+
+<!-- ==================== [BLOCO 04] TELA DE LOGIN (EXCLUSIVA PARA EQUIPE ESCOLAR) ==================== -->
+  <div id="loginContainer" class="login-bg fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-[#252338] to-[#7c2d45] text-white flex items-center justify-center text-2xl shadow">🏫</div>
+        <div>
+          <h1 class="text-lg font-bold text-slate-800 leading-tight">EMEF Cel. Aureliano</h1>
+          <p class="text-xs text-slate-500">Gestão Escolar — Fundamental I</p>
+        </div>
+      </div>
+
+      <div class="bg-indigo-50 border-l-4 border-indigo-500 p-3 rounded-lg text-xs text-indigo-900 mb-5">
+        <strong>📌 Acesso Restrito à Equipe:</strong> Professores devem usar o nome conforme cadastrado na planilha (ex: Maria Helena). Alunos não possuem acesso.
+      </div>
+
+      <form id="loginForm" class="space-y-4 text-sm">
+        <div>
+          <label for="cargo" class="block text-xs font-semibold text-slate-600 mb-1">Selecione seu Cargo</label>
+          <select id="cargo" required class="w-full border-2 border-slate-200 rounded-lg px-3 py-2.5 focus:border-indigo-500 outline-none bg-white">
+            <option value="">-- Escolha --</option>
+            <option value="direcao">👔 Direção</option>
+            <option value="vice-direcao">👔 Vice-Direção</option>
+            <option value="secretaria">📁 Secretaria Escolar</option>
+            <option value="coordenacao">📚 Coordenação Pedagógica</option>
+            <option value="professor-regente">👨‍🏫 Professor Regente</option>
+            <option value="professor-artes">🎨 Professor de Artes</option>
+            <option value="professor-musica">🎵 Professor de Música</option>
+            <option value="professor-ingles">🌎 Professor de Inglês</option>
+            <option value="professor-ef">🏃 Professor de Educação Física</option>
+          </select>
+        </div>
+        <div>
+          <label for="nome" class="block text-xs font-semibold text-slate-600 mb-1">Seu Nome</label>
+          <input type="text" id="nome" placeholder="Digite seu nome conforme cadastrado na planilha" required class="w-full border-2 border-slate-200 rounded-lg px-3 py-2.5 focus:border-indigo-500 outline-none uppercase">
+        </div>
+        <button type="submit" class="w-full bg-gradient-to-r from-[#252338] to-[#7c2d45] hover:opacity-95 text-white font-semibold py-3 rounded-lg shadow transition">
+          Entrar no Sistema
+        </button>
+      </form>
+
+      <div class="mt-5 text-center text-xs text-slate-500">
+        <span id="dataStatus"><i class="fa-solid fa-table text-emerald-500 mr-1"></i> Conectado à planilha: Escola Fundamental I</span>
+      </div>
+    </div>
+  </div>
+
+<!-- ==================== [BLOCO 05] APP SHELL & SIDEBAR (COM BACKDROP MOBILE) ==================== -->
+  <div id="appShell" class="hidden h-screen flex overflow-hidden">
+    <div id="sidebarBackdrop" onclick="toggleSidebarMobile(false)" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 lg:hidden"></div>
+
+    <aside id="sidebar" class="sidebar w-64 text-slate-200 flex flex-col flex-shrink-0 shadow-xl z-30 transition-all">
+      <div class="p-4 bg-white text-slate-800 flex items-center gap-3 border-b">
+        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-[#252338] to-[#7c2d45] text-white flex items-center justify-center text-lg shadow flex-shrink-0">🏫</div>
+        <div class="overflow-hidden flex-1">
+          <h1 class="font-bold text-sm leading-tight truncate">EMEF Aureliano</h1>
+          <span id="sidebarPerfilBadge" class="text-[11px] text-[#7c2d45] font-semibold uppercase block truncate">Fundamental I</span>
+        </div>
+        <button onclick="toggleSidebarMobile(false)" aria-label="Fechar menu" class="lg:hidden text-slate-400 hover:text-slate-700 p-1 text-lg leading-none">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <nav id="sidebarNav" class="flex-1 py-3 space-y-0.5 overflow-y-auto text-sm">
+        <button onclick="navegar('secretaria')" id="nav-secretaria" data-roles="secretaria" class="nav-item w-full flex items-center gap-3 px-5 py-3 text-left hover:bg-white/10 transition">
+          <i class="fa-solid fa-folder-open w-5 text-center"></i> Secretaria Escolar
+        </button>
+        <button onclick="navegar('professor')" id="nav-professor" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-3 text-left hover:bg-white/10 transition">
+          <i class="fa-solid fa-chalkboard-user w-5 text-center"></i> Diário do Professor
+        </button>
+        <button onclick="navegar('coordenacao')" id="nav-coordenacao" data-roles="coordenacao" class="nav-item w-full flex items-center gap-3 px-5 py-3 text-left hover:bg-white/10 transition">
+          <i class="fa-solid fa-book-open-reader w-5 text-center"></i> Coordenação
+          <span id="notificacaoRelatoriosSidebar" class="hidden ml-auto bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
+        </button>
+        <button onclick="navegar('direcao')" id="nav-direcao" data-roles="direcao,vice-direcao" class="nav-item w-full flex items-center gap-3 px-5 py-3 text-left hover:bg-white/10 transition">
+          <i class="fa-solid fa-chart-line w-5 text-center"></i> Direção Gerencial
+        </button>
+        <button onclick="navegar('arquivos')" id="nav-arquivos" data-roles="direcao,vice-direcao,secretaria,coordenacao,professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-3 text-left hover:bg-white/10 transition">
+          <i class="fa-solid fa-paperclip w-5 text-center"></i> Envio de Arquivos
+          <span id="arquivosNovosBadge" class="hidden ml-auto bg-indigo-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
+        </button>
+      </nav>
+
+      <div class="p-3.5 border-t border-white/10 bg-black/20 space-y-2 text-xs">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 truncate">
+            <span id="syncDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 flex-shrink-0"></span>
+            <span id="syncStatus" class="truncate">Sincronizado</span>
+          </div>
+          <button onclick="carregarDadosPlanilha()" title="Recarregar dados" class="hover:text-white p-1"><i class="fa-solid fa-rotate"></i></button>
+        </div>
+        <button onclick="logout()" class="w-full py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 font-semibold transition">
+          <i class="fa-solid fa-right-from-bracket mr-1"></i> Sair do Sistema
+        </button>
+      </div>
+    </aside>
+
+<!-- ==================== [BLOCO 06] TOPBAR & PAINEL DE NOTIFICAÇÕES ==================== -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+      <header class="bg-white border-b px-5 py-3 flex items-center justify-between gap-3 shadow-xs z-20">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="toggleSidebarMobile()" aria-label="Abrir menu" class="lg:hidden text-slate-600 p-2 rounded-lg hover:bg-slate-100">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <div class="min-w-0">
+            <h2 id="dashboardTitle" class="font-bold text-slate-800 text-base leading-tight truncate">Painel de Controle</h2>
+            <p id="userDisplay" class="text-xs text-slate-500 truncate"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2.5 flex-shrink-0">
+          <button id="notifBtn" onclick="toggleNotifPanel()" title="Notificações" class="relative w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 transition">
+            <i class="fa-regular fa-bell"></i>
+            <span id="notifBadge" class="hidden absolute -top-1 -right-1 bg-rose-600 text-white text-[10px] font-bold min-w-[20px] h-5 rounded-full flex items-center justify-center px-1 border-2 border-white">0</span>
+          </button>
+          <button onclick="carregarDadosPlanilha()" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+            <i class="fa-solid fa-rotate"></i> Sincronizar
+          </button>
+        </div>
+      </header>
+
+      <div id="notifPanel" class="hidden fixed top-16 right-5 w-96 max-w-[calc(100vw-32px)] max-h-[70vh] bg-white rounded-2xl shadow-2xl border z-[11500] flex flex-col overflow-hidden">
+        <div class="px-4 py-3 bg-slate-50 border-b flex justify-between items-center">
+          <h4 class="font-bold text-sm text-slate-800">🔔 Notificações</h4>
+          <button onclick="limparNotificacoesPainel()" class="text-xs text-indigo-600 font-semibold hover:underline">Atualizar</button>
+        </div>
+        <div id="notifList" class="overflow-y-auto flex-1 divide-y"></div>
+      </div>
+
+      <main class="flex-1 overflow-y-auto relative">
+        <div id="cardsContainer" class="hidden"></div>
+
+<!-- ==================== [BLOCO 07] SEÇÃO 1: SECRETARIA (DASHBOARD, ALUNOS, MATRÍCULAS, PROFESSORES) ==================== -->
+        <section id="secretariaArea" class="secao hidden p-6 space-y-5">
+          <div class="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-800">Secretaria Escolar</h2>
+              <p class="text-sm text-slate-500">Gestão de alunos, matrículas, professores, frequência e atestados</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="abrirModalCadastroAluno()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-lg text-sm font-medium shadow">+ Novo Aluno</button>
+              <button onclick="abrirModalNovaMatricula()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-sm font-medium shadow">+ Nova Matrícula</button>
+              <button onclick="abrirModalCadastroProfessor()" class="bg-purple-600 hover:bg-purple-700 text-white px-3.5 py-2 rounded-lg text-sm font-medium shadow">+ Professor</button>
+            </div>
+          </div>
+
+          <div class="flex gap-4 border-b overflow-x-auto text-sm">
+            <button class="toggle-btn active px-3 py-2 whitespace-nowrap" onclick="toggleSecretaria('dashboard', event)">📊 Dashboard</button>
+            <button class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap" onclick="toggleSecretaria('alunos', event)">👥 Alunos</button>
+            <button class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap" onclick="toggleSecretaria('matriculas', event)">📋 Matrículas</button>
+            <button class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap" onclick="toggleSecretaria('professores', event)">👨‍🏫 Professores</button>
+            <button class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap" onclick="toggleSecretaria('frequencia', event)">✅ Frequência</button>
+            <button class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap" onclick="toggleSecretaria('atestados', event)">📋 Atestados</button>
+            <button class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap" onclick="toggleSecretaria('relatorios', event)">📄 Relatórios</button>
+            <button class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap" onclick="toggleSecretaria('configuracoes', event)">⚙️ Configurações</button>
+          </div>
+
+          <!-- Dashboard Secretaria -->
+          <div id="secretaria-dashboard" class="section-container space-y-5">
+            <div id="secretariaStats" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+              <div class="stat-card border-l-4 border-l-indigo-600"><div class="stat-icon">👥</div><div class="stat-number" id="totalAlunosSecretaria">0</div><div class="stat-label">Alunos Ativos</div></div>
+              <div class="stat-card border-l-4 border-l-emerald-500"><div class="stat-icon">✅</div><div class="stat-number" id="matriculasAtivas">0</div><div class="stat-label">Matrículas Ativas</div></div>
+              <div class="stat-card border-l-4 border-l-amber-500"><div class="stat-icon">⏳</div><div class="stat-number" id="matriculasPendentes">0</div><div class="stat-label">Matrículas Pendentes</div></div>
+              <div class="stat-card border-l-4 border-l-sky-500"><div class="stat-icon">🏫</div><div class="stat-number" id="totalTurmasSecretaria">0</div><div class="stat-label">Turmas</div></div>
+              <div class="stat-card border-l-4 border-l-purple-500"><div class="stat-icon">👨‍🏫</div><div class="stat-number" id="totalProfessoresSecretaria">0</div><div class="stat-label">Professores</div></div>
+              <div class="stat-card border-l-4 border-l-rose-500"><div class="stat-icon">📋</div><div class="stat-number" id="totalRelatoriosSecretaria">0</div><div class="stat-label">Relatórios Gerados</div></div>
+              <div class="stat-card border-l-4 border-l-orange-500"><div class="stat-icon">🩺</div><div class="stat-number" id="totalAtestadosSecretaria">0</div><div class="stat-label">Atestados Registrados</div></div>
+            </div>
+            <div class="bg-white p-5 rounded-xl border">
+              <h4 class="font-bold text-slate-700 mb-3">📌 Últimas Atividades</h4>
+              <div id="ultimasAtividades" class="registros-list text-sm text-slate-500">Nenhuma atividade registrada.</div>
+            </div>
+          </div>
+
+          <!-- Gestão de Alunos -->
+          <div id="secretaria-alunos" class="section-container hidden space-y-4">
+            <div class="flex flex-wrap gap-3 items-end">
+              <div><label class="text-xs font-semibold text-slate-500 block">Turma</label><select id="filtroTurmaSecretaria" onchange="filtrarAlunosSecretaria()" class="border rounded-lg px-3 py-2 text-sm bg-white mt-1"><option value="">Todas as Turmas</option></select></div>
+              <div class="flex-1 min-w-[200px]"><label class="text-xs font-semibold text-slate-500 block">Buscar Aluno</label><input type="text" id="buscaAlunoSecretaria" placeholder="Digite o nome..." oninput="filtrarAlunosSecretaria()" class="w-full border rounded-lg px-3 py-2 text-sm bg-white mt-1"></div>
+            </div>
+            <div class="bg-white rounded-xl border overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                  <tr><th class="p-3">Nº</th><th class="p-3">Nome</th><th class="p-3">Turma</th><th class="p-3">Série</th><th class="p-3">RA</th><th class="p-3">Nascimento</th><th class="p-3">Status</th><th class="p-3">Situação</th><th class="p-3">Ações</th></tr>
+                </thead>
+                <tbody id="tabelaAlunosSecretaria" class="divide-y"><tr><td colspan="9" class="p-6 text-center text-slate-400">Carregando alunos...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Matrículas -->
+          <div id="secretaria-matriculas" class="section-container hidden space-y-4">
+            <div class="flex flex-wrap gap-3 items-end">
+              <div><label class="text-xs font-semibold text-slate-500 block">Status</label>
+                <select id="filtroStatusMatricula" onchange="filtrarMatriculasSecretaria()" class="border rounded-lg px-3 py-2 text-sm bg-white mt-1">
+                  <option value="">Todos</option><option value="ATIVO">✅ Ativo</option><option value="BXTR">📤 Baixa Transferência</option><option value="REMA">🔄 Remanejado</option><option value="TRAN">🚫 Transferido</option>
+                </select>
+              </div>
+              <div class="flex-1 min-w-[200px]"><label class="text-xs font-semibold text-slate-500 block">Buscar</label><input type="text" id="buscaMatriculaSecretaria" placeholder="Nome do aluno..." oninput="filtrarMatriculasSecretaria()" class="w-full border rounded-lg px-3 py-2 text-sm bg-white mt-1"></div>
+            </div>
+            <div class="bg-white rounded-xl border overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                  <tr><th class="p-3">Aluno</th><th class="p-3">Turma</th><th class="p-3">Data Matrícula</th><th class="p-3">Ano Letivo</th><th class="p-3">Status</th><th class="p-3">Ações</th></tr>
+                </thead>
+                <tbody id="tabelaMatriculasSecretaria" class="divide-y"><tr><td colspan="6" class="p-6 text-center text-slate-400">Carregando matrículas...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Gestão de Professores -->
+          <div id="secretaria-professores" class="section-container hidden space-y-4">
+            <div class="flex flex-wrap gap-3 items-end">
+              <div><label class="text-xs font-semibold text-slate-500 block">Vínculo</label>
+                <select id="filtroTipoProfessor" onchange="filtrarProfessoresSecretaria()" class="border rounded-lg px-3 py-2 text-sm bg-white mt-1">
+                  <option value="">Todos</option><option value="Efetivo">Efetivo</option><option value="Contratado">Contratado</option><option value="Substituto">Substituto</option>
+                </select>
+              </div>
+              <div class="flex-1 min-w-[200px]"><label class="text-xs font-semibold text-slate-500 block">Buscar Professor</label><input type="text" id="buscaProfessorSecretaria" placeholder="Digite o nome..." oninput="filtrarProfessoresSecretaria()" class="w-full border rounded-lg px-3 py-2 text-sm bg-white mt-1"></div>
+            </div>
+            <div class="bg-white rounded-xl border overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                  <tr><th class="p-3">ID</th><th class="p-3">Nome</th><th class="p-3">Tipo</th><th class="p-3">Vínculo</th><th class="p-3">Etnia</th><th class="p-3">Telefone</th><th class="p-3">E-mail</th><th class="p-3">Ações</th></tr>
+                </thead>
+                <tbody id="tabelaProfessoresSecretaria" class="divide-y"><tr><td colspan="8" class="p-6 text-center text-slate-400">Carregando professores...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+<!-- ==================== [BLOCO 08] SEÇÃO 1 (CONT.): FREQUÊNCIA, ATESTADOS, RELATÓRIOS & CONFIG ==================== -->
+          <!-- Frequência -->
+          <div id="secretaria-frequencia" class="section-container hidden space-y-4">
+            <div class="flex flex-wrap gap-3 items-end">
+              <div><label class="text-xs font-semibold text-slate-500 block">Turma</label><select id="frequenciaTurmaSelect" onchange="carregarFrequenciaSecretaria()" class="border rounded-lg px-3 py-2 text-sm bg-white mt-1"><option value="">-- Selecione --</option></select></div>
+              <div><label class="text-xs font-semibold text-slate-500 block">Período</label>
+                <select id="frequenciaPeriodo" onchange="carregarFrequenciaSecretaria()" class="border rounded-lg px-3 py-2 text-sm bg-white mt-1">
+                  <option value="1">1º Bimestre</option><option value="2">2º Bimestre</option><option value="3">3º Bimestre</option><option value="4">4º Bimestre</option><option value="anual">Anual</option>
+                </select>
+              </div>
+              <button onclick="carregarFrequenciaSecretaria()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium">📊 Carregar</button>
+            </div>
+            <div id="frequenciaResultados" class="bg-white p-4 rounded-xl border text-sm text-slate-500">Selecione uma turma para visualizar a frequência.</div>
+          </div>
+
+          <!-- Atestados -->
+          <div id="secretaria-atestados" class="section-container hidden space-y-4">
+            <div class="flex flex-wrap gap-3 items-end">
+              <div class="min-w-[220px]"><label class="text-xs font-semibold text-slate-500 block">Selecione a Turma</label><select id="atestadoTurmaSelect" onchange="carregarAtestados()" class="w-full border rounded-lg px-3 py-2 text-sm bg-white mt-1"><option value="">-- Selecione --</option></select></div>
+              <button onclick="salvarAtestados()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium">💾 Salvar Atestados</button>
+              <button onclick="limparAtestados()" class="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-lg text-sm font-medium">🗑️ Limpar Tudo</button>
+            </div>
+            <div id="atestadosContainer" class="bg-white rounded-xl border overflow-x-auto">
+              <table id="tabelaAtestados" class="w-full text-sm text-left">
+                <thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                  <tr><th class="p-3">Nome do Aluno</th><th class="p-3 text-center">Atestado</th><th class="p-3 text-center">Data do Atestado</th><th class="p-3 text-center">Dias Afastado</th><th class="p-3 text-center">Status</th></tr>
+                </thead>
+                <tbody id="tabelaAtestadosBody" class="divide-y"><tr><td colspan="5" class="p-6 text-center text-slate-400">Selecione uma turma para visualizar os alunos.</td></tr></tbody>
+              </table>
+            </div>
+            <div id="atestadosResumo" class="bg-slate-100 rounded-xl p-3.5 text-xs flex flex-wrap gap-5 font-semibold text-slate-700">
+              <span>📊 Total de alunos: <strong id="totalAlunosAtestados">0</strong></span>
+              <span>📋 Com atestado: <strong id="totalComAtestado" class="text-amber-700">0</strong></span>
+              <span>✅ Sem atestado: <strong id="totalSemAtestado" class="text-emerald-700">0</strong></span>
+            </div>
+            <div class="bg-white p-4 rounded-xl border">
+              <h4 class="font-bold text-slate-700 text-sm mb-3">📋 Histórico de Atestados</h4>
+              <div id="historicoAtestados" class="registros-list text-sm text-slate-500">Nenhum atestado registrado.</div>
+            </div>
+          </div>
+
+          <!-- Relatórios -->
+          <div id="secretaria-relatorios" class="section-container hidden space-y-4">
+            <div class="flex flex-wrap gap-2">
+              <button onclick="gerarRelatorioAlunosSecretaria()" class="bg-indigo-600 text-white px-3.5 py-2 rounded-lg text-xs font-semibold">📋 Lista de Alunos</button>
+              <button onclick="gerarRelatorioMatriculasSecretaria()" class="bg-emerald-600 text-white px-3.5 py-2 rounded-lg text-xs font-semibold">📋 Matrículas</button>
+              <button onclick="gerarRelatorioFrequenciaSecretaria()" class="bg-sky-600 text-white px-3.5 py-2 rounded-lg text-xs font-semibold">📊 Frequência</button>
+              <button onclick="gerarRelatorioAtestadosSecretaria()" class="bg-amber-600 text-white px-3.5 py-2 rounded-lg text-xs font-semibold">📋 Atestados</button>
+              <button onclick="gerarRelatorioCompletoSecretaria()" class="bg-[#7c2d45] text-white px-3.5 py-2 rounded-lg text-xs font-semibold">📄 Relatório Completo</button>
+            </div>
+            <div id="relatorioSecretariaOutput" class="bg-white p-5 rounded-xl border text-sm text-slate-500">Clique em um botão acima para gerar um relatório.</div>
+          </div>
+
+          <!-- Configurações -->
+          <div id="secretaria-configuracoes" class="section-container hidden grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="bg-white p-5 rounded-xl border space-y-3 text-sm">
+              <h3 class="font-bold text-slate-800">⚙️ Configurações da Secretaria</h3>
+              <div><label class="text-xs font-semibold text-slate-500">Ano Letivo Atual</label><input type="number" id="anoLetivoSecretaria" value="2026" min="2020" max="2030" class="w-full border rounded-lg px-3 py-2 mt-1"></div>
+              <div><label class="text-xs font-semibold text-slate-500">Período de Matrículas</label>
+                <select id="periodoMatriculas" class="w-full border rounded-lg px-3 py-2 mt-1 bg-white">
+                  <option value="aberto">🟢 Aberto</option><option value="fechado">🔴 Fechado</option><option value="previsto">🟡 Previsto</option>
+                </select>
+              </div>
+              <button onclick="salvarConfiguracoesSecretaria()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg font-semibold">💾 Salvar Configurações</button>
+            </div>
+            <div id="dadosSistemaSecretaria" class="bg-white p-5 rounded-xl border space-y-2 text-sm">
+              <h4 class="font-bold text-slate-800 mb-2">📊 Dados do Sistema</h4>
+              <p><strong>Total de Alunos Ativos:</strong> <span id="infoTotalAlunos">0</span></p>
+              <p><strong>Total de Turmas:</strong> <span id="infoTotalTurmas">0</span></p>
+              <p><strong>Total de Professores:</strong> <span id="infoTotalProfessores">0</span></p>
+              <p><strong>Total de Atestados:</strong> <span id="infoTotalAtestados">0</span></p>
+              <p><strong>Última sincronização:</strong> <span id="infoUltimaSincronizacao">-</span></p>
+            </div>
+          </div>
+        </section>
+
+<!-- ==================== [BLOCO 09] SEÇÃO 2: ÁREA DO PROFESSOR ==================== -->
+        <section id="professorArea" class="secao hidden p-6 space-y-5">
+          <div>
+            <h2 class="text-2xl font-bold text-slate-800">Diário do Professor</h2>
+            <p class="text-sm text-slate-500">Notas bimestrais, chamadas, conteúdos, observações e relatórios pedagógicos</p>
+          </div>
+
+          <div id="turmasSection" class="space-y-2">
+            <h3 class="text-sm font-bold text-slate-600 uppercase">📚 Minhas Turmas</h3>
+            <div id="turmasContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+          </div>
+
+          <div id="registrosSection" class="bg-white rounded-xl border p-5 space-y-5">
+            <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
+              <h3 class="font-bold text-lg text-slate-800">Turma selecionada: <span id="turmaSelecionadaNome" class="text-indigo-700">-</span></h3>
+              <div class="flex gap-2 flex-wrap text-xs">
+                <button class="toggle-btn active px-3 py-1.5" onclick="toggleSection('notas', event)">📊 Notas</button>
+                <button class="toggle-btn px-3 py-1.5 text-slate-500" onclick="toggleSection('presencas', event)">✅ Presenças</button>
+                <button class="toggle-btn px-3 py-1.5 text-slate-500" onclick="toggleSection('conteudos', event)">📚 Conteúdos</button>
+                <button class="toggle-btn px-3 py-1.5 text-slate-500" onclick="toggleSection('observacoes', event)">✏️ Observações</button>
+                <button class="toggle-btn px-3 py-1.5 text-slate-500" onclick="toggleSection('relatorios', event)">📄 Relatórios</button>
+              </div>
+            </div>
+
+            <!-- Notas -->
+            <div id="section-notas" class="toggle-section space-y-4">
+              <div class="flex flex-wrap gap-3 items-end">
+                <div><label class="text-xs font-semibold text-slate-500 block">Bimestre</label>
+                  <select id="bimestreNota" onchange="carregarTabelaNotas()" class="border rounded-lg px-3 py-2 text-sm mt-1 bg-white">
+                    <option value="1">1º Bimestre</option><option value="2">2º Bimestre</option><option value="3">3º Bimestre</option><option value="4">4º Bimestre</option>
+                  </select>
+                </div>
+                <div><label id="disciplinaLabel" class="text-xs font-semibold text-slate-500 block">Disciplina</label>
+                  <select id="disciplinaNota" onchange="carregarTabelaNotas()" class="border rounded-lg px-3 py-2 text-sm mt-1 bg-white"></select>
+                </div>
+                <button onclick="carregarTabelaNotas()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3.5 py-2 rounded-lg text-xs font-semibold">📊 Carregar</button>
+                <button onclick="calcularMediasPorDisciplina()" class="bg-sky-600 text-white px-3.5 py-2 rounded-lg text-xs font-semibold">📈 Médias</button>
+                <button onclick="carregarTodasDisciplinas()" class="bg-amber-500 text-white px-3.5 py-2 rounded-lg text-xs font-semibold">📚 Todas Disciplinas</button>
+                <button onclick="salvarNotas()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-semibold ml-auto">💾 Salvar Todas as Notas</button>
+              </div>
+              <div class="overflow-x-auto border rounded-lg">
+                <table id="tabelaNotas" class="w-full text-sm text-left">
+                  <thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                    <tr><th class="p-3">Nº</th><th class="p-3">Aluno</th><th id="disciplinaNotaHeader" class="p-3">Nota</th><th class="p-3">Média</th><th class="p-3">Status</th></tr>
+                  </thead>
+                  <tbody id="tabelaNotasBody" class="divide-y"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Presenças -->
+            <div id="section-presencas" class="toggle-section hidden space-y-4">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div><label class="text-xs font-semibold text-slate-500">Data</label><input type="date" id="dataPresenca" class="w-full border rounded-lg px-3 py-2 text-sm mt-1"></div>
+                <div><label class="text-xs font-semibold text-slate-500">Observação da Aula</label><input type="text" id="obsPresenca" placeholder="Ex: Aula sobre adição" class="w-full border rounded-lg px-3 py-2 text-sm mt-1"></div>
+              </div>
+              <div class="overflow-x-auto border rounded-lg">
+                <table class="w-full text-sm text-left">
+                  <thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                    <tr><th class="p-2 text-center w-16">Nº</th><th class="p-2">Nome do Aluno</th><th class="p-2 text-center w-24">Presença</th></tr>
+                  </thead>
+                  <tbody id="alunosPresencaTabela" class="divide-y"></tbody>
+                </table>
+              </div>
+              <button onclick="salvarPresenca()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium">✅ Salvar Presença</button>
+              <div id="registrosPresenca" class="registros-list pt-2"></div>
+            </div>
+
+            <!-- Conteúdos -->
+            <div id="section-conteudos" class="toggle-section hidden space-y-3">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div><label class="text-xs font-semibold text-slate-500">Data</label><input type="date" id="dataConteudo" class="w-full border rounded-lg px-3 py-2 text-sm mt-1"></div>
+                <div><label class="text-xs font-semibold text-slate-500">Disciplina</label><input type="text" id="disciplinaConteudo" placeholder="Ex: Matemática" class="w-full border rounded-lg px-3 py-2 text-sm mt-1"></div>
+              </div>
+              <div><label class="text-xs font-semibold text-slate-500">Conteúdo</label><textarea id="conteudoText" rows="3" placeholder="Descreva o conteúdo trabalhado..." class="w-full border rounded-lg p-3 text-sm mt-1"></textarea></div>
+              <div><label class="text-xs font-semibold text-slate-500">Objetivos</label><textarea id="objetivosConteudo" rows="2" placeholder="Descreva os objetivos da aula..." class="w-full border rounded-lg p-3 text-sm mt-1"></textarea></div>
+              <button onclick="salvarConteudo()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium">💾 Salvar Conteúdo</button>
+              <div id="registrosConteudos" class="registros-list pt-2"></div>
+            </div>
+
+            <!-- Observações -->
+            <div id="section-observacoes" class="toggle-section hidden space-y-3">
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div><label class="text-xs font-semibold text-slate-500">Aluno</label><select id="alunoObservacao" class="w-full border rounded-lg px-3 py-2 text-sm mt-1 bg-white"></select></div>
+                <div><label class="text-xs font-semibold text-slate-500">Data</label><input type="date" id="dataObservacao" class="w-full border rounded-lg px-3 py-2 text-sm mt-1"></div>
+                <div><label class="text-xs font-semibold text-slate-500">Tipo</label>
+                  <select id="tipoObservacao" class="w-full border rounded-lg px-3 py-2 text-sm mt-1 bg-white">
+                    <option value="Positiva">✅ Positiva</option><option value="Negativa">⚠️ Negativa</option><option value="Neutra">ℹ️ Neutra</option>
+                  </select>
+                </div>
+              </div>
+              <textarea id="observacaoText" rows="3" placeholder="Registre observações sobre o aluno..." class="w-full border rounded-lg p-3 text-sm"></textarea>
+              <button onclick="salvarObservacao()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium">💾 Salvar Observação</button>
+              <div id="registrosObservacoes" class="registros-list pt-2"></div>
+            </div>
+
+            <!-- Relatórios -->
+            <div id="section-relatorios" class="toggle-section hidden space-y-5">
+              <div>
+                <h4 class="font-bold text-slate-700 text-sm mb-2">📋 Solicitações da Coordenação</h4>
+                <div id="solicitacoesRelatorios" class="registros-list"></div>
+              </div>
+              <div class="bg-indigo-50 p-4 rounded-xl border border-indigo-100 space-y-3">
+                <h4 class="font-bold text-indigo-900 text-sm">✏️ Preencher Relatório Pedagógico</h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <select id="alunoRelatorioPreencher" class="border rounded-lg px-3 py-2 text-sm bg-white"></select>
+                  <select id="bimestreRelatorioPreencher" class="border rounded-lg px-3 py-2 text-sm bg-white">
+                    <option value="1">1º Bimestre</option><option value="2">2º Bimestre</option><option value="3">3º Bimestre</option><option value="4">4º Bimestre</option><option value="anual">Anual</option>
+                  </select>
+                </div>
+                <textarea id="relatorioTexto" rows="5" placeholder="Digite o relatório pedagógico do aluno..." class="w-full border rounded-lg p-3 text-sm bg-white"></textarea>
+                <button onclick="enviarRelatorioCoordenacao()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium">📤 Enviar Relatório para Coordenação</button>
+              </div>
+              <div>
+                <h4 class="font-bold text-slate-700 text-sm mb-2">📄 Relatórios Enviados</h4>
+                <div id="relatoriosEnviados" class="registros-list"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+<!-- ==================== [BLOCO 10] SEÇÃO 3: ÁREA DA COORDENAÇÃO PEDAGÓGICA ==================== -->
+        <section id="coordenadorArea" class="secao hidden p-6 space-y-5">
+          <h2 class="text-2xl font-bold text-slate-800">Coordenação Pedagógica</h2>
+          <div class="flex gap-4 border-b overflow-x-auto text-sm">
+            <button class="toggle-btn active px-3 py-2 whitespace-nowrap" onclick="toggleCoordenacao('visao', event)">📊 Visão por Turma</button>
+            <button class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap" onclick="toggleCoordenacao('atribuicao', event)">📋 Atribuição</button>
+            <button class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap" onclick="toggleCoordenacao('solicitar', event)">📄 Solicitar Relatórios</button>
+            <button class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap flex items-center gap-1.5" onclick="toggleCoordenacao('receber', event)">
+              📥 Receber Relatórios <span id="notificacaoRelatorios" class="hidden bg-rose-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+            </button>
+            <button class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap" onclick="toggleCoordenacao('declaracao', event)">📜 Declaração Frequência</button>
+          </div>
+
+          <!-- Visão por Turma -->
+          <div id="coordenacao-visao" class="section-container bg-white rounded-xl border overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                <tr><th class="p-3">Turma</th><th class="p-3">Professor Regente</th><th class="p-3">Média Geral</th><th class="p-3">Presença</th><th class="p-3">Pendentes</th><th class="p-3">Enviados</th><th class="p-3">Ações</th></tr>
+              </thead>
+              <tbody id="visaoGeralTurmas" class="divide-y"></tbody>
+            </table>
+          </div>
+
+          <!-- Atribuição -->
+          <div id="coordenacao-atribuicao" class="section-container hidden space-y-4">
+            <div class="bg-white p-5 rounded-xl border grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+              <div><label class="text-xs font-semibold text-slate-500">Professor</label><select id="professorSelect" class="w-full border rounded-lg px-3 py-2 text-sm mt-1 bg-white"><option value="">-- Selecione --</option></select></div>
+              <div><label class="text-xs font-semibold text-slate-500">Turma</label><select id="turmaSelect" class="w-full border rounded-lg px-3 py-2 text-sm mt-1 bg-white"><option value="">-- Selecione --</option></select></div>
+              <div class="flex gap-2">
+                <button onclick="atribuirTurma()" class="flex-1 bg-indigo-600 text-white py-2 rounded-lg text-sm font-medium">+ Atribuir</button>
+                <button onclick="removerTurma()" class="flex-1 bg-rose-600 text-white py-2 rounded-lg text-sm font-medium">✕ Remover</button>
+              </div>
+            </div>
+            <div id="professoresAtribuidos" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+          </div>
+
+          <!-- Solicitar Relatórios -->
+          <div id="coordenacao-solicitar" class="section-container hidden space-y-4">
+            <div class="bg-white p-5 rounded-xl border grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+              <div><label class="text-xs font-semibold text-slate-500">Turma</label><select id="solicitarTurma" class="w-full border rounded-lg px-3 py-2 text-sm mt-1 bg-white"><option value="">-- Selecione --</option></select></div>
+              <div><label class="text-xs font-semibold text-slate-500">Aluno</label><select id="solicitarAluno" class="w-full border rounded-lg px-3 py-2 text-sm mt-1 bg-white"><option value="">-- Selecione --</option></select></div>
+              <div><label class="text-xs font-semibold text-slate-500">Tipo</label>
+                <select id="solicitarTipo" class="w-full border rounded-lg px-3 py-2 text-sm mt-1 bg-white">
+                  <option value="pedagogico">📝 Pedagógico</option><option value="administrativo">📊 Administrativo (Faltas e Notas)</option>
+                </select>
+              </div>
+              <button onclick="solicitarRelatorio()" class="bg-amber-600 hover:bg-amber-700 text-white py-2 px-4 rounded-lg text-sm font-medium">📄 Solicitar</button>
+            </div>
+            <div class="bg-white p-4 rounded-xl border">
+              <h4 class="font-bold text-slate-700 text-sm mb-2">📋 Relatórios Solicitados</h4>
+              <div id="listaSolicitacoes" class="registros-list"></div>
+            </div>
+          </div>
+
+          <!-- Receber Relatórios -->
+          <div id="coordenacao-receber" class="section-container hidden space-y-4">
+            <div class="flex flex-wrap gap-2 items-center">
+              <select id="filtroTurma" onchange="filtrarRelatorios()" class="border rounded-lg px-3 py-2 text-xs bg-white"><option value="">Todas as Turmas</option></select>
+              <select id="filtroTipoRelatorio" onchange="filtrarRelatorios()" class="border rounded-lg px-3 py-2 text-xs bg-white"><option value="">Todos os Tipos</option><option value="pedagogico">📝 Pedagógico</option><option value="administrativo">📊 Administrativo</option></select>
+              <select id="filtroProfessor" onchange="filtrarRelatorios()" class="border rounded-lg px-3 py-2 text-xs bg-white"><option value="">Todos os Professores</option></select>
+              <input type="text" id="filtroAluno" placeholder="Buscar aluno..." oninput="filtrarRelatorios()" class="border rounded-lg px-3 py-2 text-xs bg-white">
+              <button onclick="marcarTodosComoVistos()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-semibold ml-auto">✅ Marcar todos como vistos</button>
+              <span id="notificacaoRelatoriosBadge" class="hidden bg-rose-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+            </div>
+            <div id="relatoriosStats" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="stat-card"><div class="stat-number" id="totalRelatorios">0</div><div class="stat-label">Total de Relatórios</div></div>
+              <div class="stat-card border-l-4 border-l-rose-500"><div class="stat-number text-rose-600" id="novosRelatorios">0</div><div class="stat-label">Não Visualizados</div></div>
+              <div class="stat-card border-l-4 border-l-emerald-500"><div class="stat-number text-emerald-600" id="vistosRelatorios">0</div><div class="stat-label">Visualizados</div></div>
+            </div>
+            <div id="listaRelatoriosRecebidos" class="registros-list"></div>
+          </div>
+
+          <!-- Declaração de Frequência -->
+          <div id="coordenacao-declaracao" class="section-container hidden space-y-4">
+            <div class="bg-white p-5 rounded-xl border grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+              <div><label class="text-xs font-semibold text-slate-500">Turma</label><select id="declaracaoTurma" onchange="carregarAlunosDeclaracao()" class="w-full border rounded-lg px-3 py-2 text-sm mt-1 bg-white"><option value="">-- Selecione --</option></select></div>
+              <div><label class="text-xs font-semibold text-slate-500">Aluno</label><select id="declaracaoAluno" class="w-full border rounded-lg px-3 py-2 text-sm mt-1 bg-white"><option value="">-- Selecione --</option></select></div>
+              <button onclick="gerarDeclaracaoFrequencia()" class="bg-indigo-600 text-white py-2 px-4 rounded-lg text-sm font-medium">📜 Gerar Declaração</button>
+            </div>
+            <div id="declaracaoOutput"></div>
+          </div>
+        </section>
+    <!-- ==================== [BLOCO 11] SEÇÃO 4: DIREÇÃO GERENCIAL ==================== -->
+        <section id="direcaoArea" class="secao hidden p-6 space-y-6">
+          <div>
+            <h2 class="text-2xl font-bold text-slate-800">Direção Gerencial</h2>
+            <p class="text-sm text-slate-500">Indicadores gerais, relatórios consolidados e acompanhamento individual</p>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border space-y-4">
+            <h3 class="font-bold text-slate-700">📊 Painel Gerencial</h3>
+            <div id="statsGerenciais" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border space-y-4">
+            <h3 class="font-bold text-slate-700">📋 Relatórios Consolidados</h3>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="gerarRelatorioGeral()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-lg text-xs font-semibold">📊 Relatório Geral</button>
+              <button onclick="gerarRelatorioPorTurma()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-xs font-semibold">📊 Por Turma</button>
+              <button onclick="gerarRelatorioPorProfessor()" class="bg-purple-600 hover:bg-purple-700 text-white px-3.5 py-2 rounded-lg text-xs font-semibold">📊 Por Professor</button>
+            </div>
+            <div id="relatorioConsolidado" class="text-sm"></div>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border space-y-4">
+            <h3 class="font-bold text-slate-700">📄 Relatório Individual do Aluno</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+              <div>
+                <label class="text-xs font-semibold text-slate-500">Turma</label>
+                <select id="direcaoTurma" class="w-full border rounded-lg px-3 py-2 text-sm mt-1 bg-white">
+                  <option value="">-- Selecione --</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs font-semibold text-slate-500">Aluno</label>
+                <select id="direcaoAluno" class="w-full border rounded-lg px-3 py-2 text-sm mt-1 bg-white">
+                  <option value="">-- Selecione --</option>
+                </select>
+              </div>
+              <button onclick="visualizarRelatorioAluno()" class="bg-amber-600 hover:bg-amber-700 text-white py-2 px-4 rounded-lg text-sm font-semibold">👁️ Visualizar Relatório Completo</button>
+            </div>
+            <div id="relatorioAlunoCompleto" class="text-sm"></div>
+          </div>
+        </section>
+
+<!-- ==================== [BLOCO 12] SEÇÃO 5: ENVIO DE ARQUIVOS ENTRE USUÁRIOS ==================== -->
+        <section id="arquivosArea" class="secao hidden p-6 space-y-5">
+          <div class="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-800">📎 Envio de Arquivos entre Usuários</h2>
+              <p class="text-sm text-slate-500">Compartilhe documentos, planejamentos, atas e comunicados com a equipe escolar</p>
+            </div>
+            <button onclick="carregarArquivosEquipe()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3.5 py-2 rounded-lg text-xs font-semibold">🔄 Atualizar Lista</button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Formulário de Envio -->
+            <div class="bg-white p-5 rounded-xl border space-y-4">
+              <h3 class="font-bold text-slate-800 text-sm">📤 Enviar Novo Arquivo</h3>
+              <div>
+                <label class="text-xs font-semibold text-slate-500 block mb-1">Destinatário(s) — segure Ctrl/Cmd para múltiplos *</label>
+                <select id="arquivoDestinatarios" multiple size="5" class="w-full border rounded-lg p-2 text-sm bg-white"></select>
+              </div>
+              <div id="arquivoDropZone" onclick="document.getElementById('arquivoInputFile').click()" class="border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-xl p-6 text-center cursor-pointer bg-slate-50 text-xs text-slate-500 transition">
+                <i class="fa-solid fa-cloud-arrow-up text-2xl text-indigo-500 mb-1"></i>
+                <div class="font-semibold text-slate-700">Clique para selecionar um arquivo</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">PDF, DOCX, XLSX, imagens (máx. 15MB)</div>
+                <input type="file" id="arquivoInputFile" class="hidden" onchange="selecionarArquivoEquipe(event)">
+              </div>
+              <div id="arquivoPreviewBox" class="hidden"></div>
+              <div>
+                <label class="text-xs font-semibold text-slate-500 block mb-1">Mensagem / Descrição</label>
+                <textarea id="arquivoMensagem" rows="2" placeholder="Descreva o documento enviado..." class="w-full border rounded-lg p-2.5 text-sm bg-white"></textarea>
+              </div>
+              <button id="btnEnviarArquivoEquipe" onclick="enviarArquivoEquipe()" disabled class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white py-2.5 rounded-lg text-sm font-semibold transition">
+                📤 Enviar Arquivo
+              </button>
+            </div>
+
+            <!-- Caixa de Entrada & Enviados -->
+            <div class="bg-white p-5 rounded-xl border space-y-4">
+              <div class="flex gap-3 border-b text-xs">
+                <button onclick="mudarAbaArquivos('recebidos', this)" class="sub-tab active px-3 py-2">📥 Recebidos</button>
+                <button onclick="mudarAbaArquivos('enviados', this)" class="sub-tab px-3 py-2 text-slate-500">📤 Enviados por mim</button>
+              </div>
+              <div id="arquivosRecebidosLista" class="space-y-2.5 max-h-[420px] overflow-y-auto text-sm">
+                <p class="text-slate-400 text-xs text-center py-6">Nenhum arquivo recebido.</p>
+              </div>
+              <div id="arquivosEnviadosLista" class="hidden space-y-2.5 max-h-[420px] overflow-y-auto text-sm">
+                <p class="text-slate-400 text-xs text-center py-6">Nenhum arquivo enviado.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+<!-- ==================== [BLOCO 13] MODAIS: ALUNO, PROFESSOR & MATRÍCULA ==================== -->
+  <!-- Modal Cadastro Aluno -->
+  <div id="modalCadastroAluno" class="modal-overlay">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h2 class="font-bold text-lg text-slate-800">📝 Cadastro de Aluno</h2>
+        <button onclick="fecharModal('modalCadastroAluno')" class="text-2xl text-slate-400 hover:text-slate-600 leading-none">&times;</button>
+      </div>
+      <form id="formCadastroAluno" class="space-y-3 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="text-xs font-semibold text-slate-600">Nome Completo *</label><input type="text" id="cadAlunoNome" required class="w-full border rounded-lg px-3 py-1.5 uppercase mt-1"></div>
+          <div><label class="text-xs font-semibold text-slate-600">Data de Nascimento *</label><input type="date" id="cadAlunoNascimento" required class="w-full border rounded-lg px-3 py-1.5 mt-1"></div>
+          <div><label class="text-xs font-semibold text-slate-600">Turma *</label><select id="cadAlunoTurma" required class="w-full border rounded-lg px-3 py-1.5 bg-white mt-1"><option value="">-- Selecione --</option></select></div>
+          <div><label class="text-xs font-semibold text-slate-600">Série</label>
+            <select id="cadAlunoSerie" class="w-full border rounded-lg px-3 py-1.5 bg-white mt-1">
+              <option value="">-- Selecione --</option><option value="1º Ano">1º Ano</option><option value="2º Ano">2º Ano</option><option value="3º Ano">3º Ano</option><option value="4º Ano">4º Ano</option><option value="5º Ano">5º Ano</option>
+            </select>
+          </div>
+          <div><label class="text-xs font-semibold text-slate-600">Número da Chamada</label><input type="number" id="cadAlunoNumero" min="1" max="50" class="w-full border rounded-lg px-3 py-1.5 mt-1"></div>
+          <div><label class="text-xs font-semibold text-slate-600">RA</label><input type="text" id="cadAlunoRA" class="w-full border rounded-lg px-3 py-1.5 uppercase mt-1"></div>
+          <div><label class="text-xs font-semibold text-slate-600">Dígito RA</label><input type="text" id="cadAlunoDigRA" maxlength="1" class="w-full border rounded-lg px-3 py-1.5 uppercase mt-1"></div>
+          <div><label class="text-xs font-semibold text-slate-600">UF-RA</label><input type="text" id="cadAlunoUFRA" class="w-full border rounded-lg px-3 py-1.5 uppercase mt-1"></div>
+          <div><label class="text-xs font-semibold text-slate-600">Responsável</label><input type="text" id="cadAlunoResponsavel" class="w-full border rounded-lg px-3 py-1.5 uppercase mt-1"></div>
+          <div><label class="text-xs font-semibold text-slate-600">Contato</label><input type="tel" id="cadAlunoContato" class="w-full border rounded-lg px-3 py-1.5 mt-1"></div>
+          <div><label class="text-xs font-semibold text-slate-600">Status</label>
+            <select id="cadAlunoStatus" class="w-full border rounded-lg px-3 py-1.5 bg-white mt-1">
+              <option value="ATIVO">✅ Ativo</option><option value="BXTR">📤 Baixa Transferência</option><option value="REMA">🔄 Remanejado</option><option value="TRAN">🚫 Transferido</option>
+            </select>
+          </div>
+          <div><label class="text-xs font-semibold text-slate-600">Situação</label>
+            <select id="cadAlunoSituacao" class="w-full border rounded-lg px-3 py-1.5 bg-white mt-1">
+              <option value="">-- Selecione --</option><option value="Regular">Regular</option><option value="Irregular">Irregular</option><option value="Trancado">Trancado</option>
+            </select>
+          </div>
+        </div>
+        <div><label class="text-xs font-semibold text-slate-600">Observações</label><textarea id="cadAlunoObservacoes" rows="2" class="w-full border rounded-lg p-2 mt-1"></textarea></div>
+        <div class="flex justify-end gap-2 pt-2 border-t">
+          <button type="button" onclick="fecharModal('modalCadastroAluno')" class="px-4 py-2 border rounded-lg">Cancelar</button>
+          <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-lg font-semibold">💾 Salvar Aluno</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Cadastro Professor -->
+  <div id="modalCadastroProfessor" class="modal-overlay">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h2 class="font-bold text-lg text-slate-800">👨‍🏫 Cadastro de Professor</h2>
+        <button onclick="fecharModal('modalCadastroProfessor')" class="text-2xl text-slate-400 hover:text-slate-600 leading-none">&times;</button>
+      </div>
+      <form id="formCadastroProfessor" class="space-y-3 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="text-xs font-semibold text-slate-600">ID Professor</label><input type="text" id="cadProfessorID" readonly class="w-full border rounded-lg px-3 py-1.5 bg-slate-100 mt-1"></div>
+          <div><label class="text-xs font-semibold text-slate-600">Nome Completo *</label><input type="text" id="cadProfessorNome" required class="w-full border rounded-lg px-3 py-1.5 uppercase mt-1"></div>
+          <div><label class="text-xs font-semibold text-slate-600">Tipo</label>
+            <select id="cadProfessorTipo" class="w-full border rounded-lg px-3 py-1.5 bg-white mt-1">
+              <option value="Regente">Regente</option><option value="Artes">Artes</option><option value="Música">Música</option><option value="Inglês">Inglês</option><option value="Educação Física">Educação Física</option>
+            </select>
+          </div>
+          <div><label class="text-xs font-semibold text-slate-600">Vínculo *</label>
+            <select id="cadProfessorVinculo" required class="w-full border rounded-lg px-3 py-1.5 bg-white mt-1">
+              <option value="">-- Selecione --</option><option value="Efetivo">Efetivo</option><option value="Contratado">Contratado</option><option value="Substituto">Substituto</option>
+            </select>
+          </div>
+          <div><label class="text-xs font-semibold text-slate-600">Etnia</label>
+            <select id="cadProfessorEtnia" class="w-full border rounded-lg px-3 py-1.5 bg-white mt-1">
+              <option value="">-- Selecione --</option><option value="Branca">Branca</option><option value="Preta">Preta</option><option value="Parda">Parda</option><option value="Amarela">Amarela</option><option value="Indígena">Indígena</option>
+            </select>
+          </div>
+          <div><label class="text-xs font-semibold text-slate-600">Telefone *</label><input type="tel" id="cadProfessorTelefone" required class="w-full border rounded-lg px-3 py-1.5 mt-1"></div>
+          <div><label class="text-xs font-semibold text-slate-600">E-mail</label><input type="email" id="cadProfessorEmail" class="w-full border rounded-lg px-3 py-1.5 mt-1"></div>
+          <div><label class="text-xs font-semibold text-slate-600">Status</label>
+            <select id="cadProfessorStatus" class="w-full border rounded-lg px-3 py-1.5 bg-white mt-1">
+              <option value="ATIVO">✅ Ativo</option><option value="INATIVO">❌ Inativo</option>
+            </select>
+          </div>
+        </div>
+        <div><label class="text-xs font-semibold text-slate-600">Observações</label><textarea id="cadProfessorObservacoes" rows="2" class="w-full border rounded-lg p-2 mt-1"></textarea></div>
+        <div class="flex justify-end gap-2 pt-2 border-t">
+          <button type="button" onclick="fecharModal('modalCadastroProfessor')" class="px-4 py-2 border rounded-lg">Cancelar</button>
+          <button type="submit" class="px-4 py-2 bg-purple-600 text-white rounded-lg font-semibold">💾 Salvar Professor</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Nova Matrícula -->
+  <div id="modalNovaMatricula" class="modal-overlay">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h2 class="font-bold text-lg text-slate-800">📋 Nova Matrícula</h2>
+        <button onclick="fecharModal('modalNovaMatricula')" class="text-2xl text-slate-400 hover:text-slate-600 leading-none">&times;</button>
+      </div>
+      <form id="formNovaMatricula" class="space-y-3 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="text-xs font-semibold text-slate-600">Aluno *</label><select id="matriculaAluno" required class="w-full border rounded-lg px-3 py-1.5 bg-white mt-1"><option value="">-- Selecione --</option></select></div>
+          <div><label class="text-xs font-semibold text-slate-600">Turma *</label><select id="matriculaTurma" required class="w-full border rounded-lg px-3 py-1.5 bg-white mt-1"><option value="">-- Selecione --</option></select></div>
+          <div><label class="text-xs font-semibold text-slate-600">Ano Letivo *</label><input type="number" id="matriculaAno" value="2026" required class="w-full border rounded-lg px-3 py-1.5 mt-1"></div>
+          <div><label class="text-xs font-semibold text-slate-600">Status</label>
+            <select id="matriculaStatus" class="w-full border rounded-lg px-3 py-1.5 bg-white mt-1">
+              <option value="ATIVO">✅ Ativo</option><option value="BXTR">📤 Baixa Transferência</option><option value="REMA">🔄 Remanejado</option><option value="TRAN">🚫 Transferido</option>
+            </select>
+          </div>
+        </div>
+        <div><label class="text-xs font-semibold text-slate-600">Observações da Matrícula</label><textarea id="matriculaObservacoes" rows="2" class="w-full border rounded-lg p-2 mt-1"></textarea></div>
+        <div class="flex justify-end gap-2 pt-2 border-t">
+          <button type="button" onclick="fecharModal('modalNovaMatricula')" class="px-4 py-2 border rounded-lg">Cancelar</button>
+          <button type="submit" class="px-4 py-2 bg-emerald-600 text-white rounded-lg font-semibold">📋 Registrar Matrícula</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Editar Professor -->
+  <div id="modalEditarProfessor" class="modal-overlay">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h2 class="font-bold text-lg text-slate-800">✏️ Editar Professor</h2>
+        <button onclick="fecharModal('modalEditarProfessor')" class="text-2xl text-slate-400 hover:text-slate-600 leading-none">&times;</button>
+      </div>
+      <form id="formEditarProfessor" class="space-y-3 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="text-xs font-semibold text-slate-600">ID Professor</label><input type="text" id="editProfessorID" readonly class="w-full border rounded-lg px-3 py-1.5 bg-slate-100 mt-1"></div>
+          <div><label class="text-xs font-semibold text-slate-600">Nome Completo *</label><input type="text" id="editProfessorNome" required class="w-full border rounded-lg px-3 py-1.5 uppercase mt-1"></div>
+          <div><label class="text-xs font-semibold text-slate-600">Tipo</label>
+            <select id="editProfessorTipo" class="w-full border rounded-lg px-3 py-1.5 bg-white mt-1">
+              <option value="Regente">Regente</option><option value="Artes">Artes</option><option value="Música">Música</option><option value="Inglês">Inglês</option><option value="Educação Física">Educação Física</option>
+            </select>
+          </div>
+          <div><label class="text-xs font-semibold text-slate-600">Vínculo *</label>
+            <select id="editProfessorVinculo" required class="w-full border rounded-lg px-3 py-1.5 bg-white mt-1">
+              <option value="">-- Selecione --</option><option value="Efetivo">Efetivo</option><option value="Contratado">Contratado</option><option value="Substituto">Substituto</option>
+            </select>
+          </div>
+          <div><label class="text-xs font-semibold text-slate-600">Etnia</label>
+            <select id="editProfessorEtnia" class="w-full border rounded-lg px-3 py-1.5 bg-white mt-1">
+              <option value="">-- Selecione --</option><option value="Branca">Branca</option><option value="Preta">Preta</option><option value="Parda">Parda</option><option value="Amarela">Amarela</option><option value="Indígena">Indígena</option>
+            </select>
+          </div>
+          <div><label class="text-xs font-semibold text-slate-600">Telefone *</label><input type="tel" id="editProfessorTelefone" required class="w-full border rounded-lg px-3 py-1.5 mt-1"></div>
+          <div><label class="text-xs font-semibold text-slate-600">E-mail</label><input type="email" id="editProfessorEmail" class="w-full border rounded-lg px-3 py-1.5 mt-1"></div>
+          <div><label class="text-xs font-semibold text-slate-600">Status</label>
+            <select id="editProfessorStatus" class="w-full border rounded-lg px-3 py-1.5 bg-white mt-1">
+              <option value="ATIVO">✅ Ativo</option><option value="INATIVO">❌ Inativo</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t">
+          <button type="button" onclick="fecharModal('modalEditarProfessor')" class="px-4 py-2 border rounded-lg">Cancelar</button>
+          <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-lg font-semibold">💾 Salvar Alterações</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+<!-- ==================== [BLOCO 14] MODAIS: RELATÓRIO & TODAS AS DISCIPLINAS ==================== -->
+  <div id="modalRelatorio" class="modal-overlay">
+    <div id="modalRelatorioContentWrapper" class="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h2 class="font-bold text-lg text-slate-800">📄 Relatório</h2>
+        <button onclick="fecharModal('modalRelatorio')" class="text-2xl text-slate-400 hover:text-slate-600 leading-none">&times;</button>
+      </div>
+      <div id="modalRelatorioContent" class="text-sm"></div>
+      <div class="text-center pt-3 border-t">
+        <button onclick="imprimirRelatorioModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-lg text-sm font-semibold">🖨️ Imprimir</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modalTodasDisciplinas" class="modal-overlay">
+    <div class="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h2 class="font-bold text-lg text-slate-800">📚 Notas por Disciplina</h2>
+        <button onclick="fecharModal('modalTodasDisciplinas')" class="text-2xl text-slate-400 hover:text-slate-600 leading-none">&times;</button>
+      </div>
+      <div id="modalTodasDisciplinasContent" class="text-sm overflow-x-auto"></div>
+    </div>
+  </div>
+
+<!-- ==================== [BLOCO 15] CHAT FLUTUANTE INTERNO ==================== -->
+  <button id="chatFloatBtn" onclick="chatToggle()" title="Chat Interno da Equipe" class="hidden fixed right-5 bottom-5 w-14 h-14 rounded-full bg-gradient-to-br from-indigo-600 to-[#7c2d45] text-white text-2xl shadow-xl z-[9998] flex items-center justify-center hover:scale-105 transition">
+    💬
+    <span id="chatFloatBadge" class="hidden absolute -top-1 -right-1 min-w-[22px] h-5 px-1 rounded-full bg-rose-600 text-white text-xs font-bold flex items-center justify-center border-2 border-white">0</span>
+  </button>
+
+  <div id="chatPanel" class="chat-panel">
+    <div class="flex justify-between items-center px-4 py-3 bg-gradient-to-r from-[#252338] to-[#7c2d45] text-white">
+      <h3 class="font-bold text-sm">💬 Chat Interno da Equipe</h3>
+      <button onclick="chatToggle()" class="w-7 h-7 rounded bg-white/20 hover:bg-white/30 text-sm">✕</button>
+    </div>
+    <div class="flex flex-1 min-h-0">
+      <div class="chat-sidebar w-60 border-r bg-slate-50 flex flex-col">
+        <div class="p-2 border-b"><input type="text" id="chatBuscaContato" oninput="renderContatosChat()" placeholder="🔎 Buscar colega..." class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white outline-none"></div>
+        <div id="chatContatosLista" class="flex-1 overflow-y-auto p-1.5 space-y-1 text-sm"></div>
+      </div>
+      <div class="chat-conversa-wrap flex-1 flex flex-col min-w-0">
+        <div id="chatVazio" class="flex-1 flex flex-col items-center justify-center text-slate-400 p-4 text-center">
+          <div class="text-4xl mb-2 opacity-60">💬</div>
+          <p class="text-sm">Selecione um membro da equipe para conversar</p>
+        </div>
+        <div id="chatConversa" class="hidden flex-1 flex flex-col min-h-0">
+          <div class="flex items-center gap-2.5 px-3 py-2.5 border-b bg-white">
+            <button type="button" onclick="chatVoltarListaMobile()" class="md:hidden px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">← Voltar</button>
+            <div id="chatComAvatar" class="w-9 h-9 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center flex-shrink-0">?</div>
+            <div class="min-w-0">
+              <div id="chatComTitulo" class="font-bold text-sm truncate">-</div>
+              <div id="chatComSubtitulo" class="text-[11px] text-slate-500 uppercase">-</div>
+            </div>
+          </div>
+          <div id="chatMensagens" class="flex-1 overflow-y-auto p-3 bg-slate-50 flex flex-col gap-2 text-sm"></div>
+          <form onsubmit="enviarMensagemChatSubmit(event)" class="flex gap-2 p-2.5 border-t bg-white">
+            <input type="text" id="chatInputMsg" placeholder="Digite sua mensagem..." autocomplete="off" required class="flex-1 border rounded-full px-4 py-2 text-sm outline-none focus:border-indigo-500">
+            <button type="submit" class="w-10 h-10 rounded-full bg-indigo-600 text-white flex items-center justify-center flex-shrink-0">➤</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== [BLOCO 16] DATAS, DISCIPLINAS, STATUS & GAS_URL ====================
+    function formatarDataParaExibicao(dataISO) {
+      if (!dataISO) return '';
+      if (/^\d{2}-\d{2}-\d{4}$/.test(dataISO)) return dataISO;
+      try {
+        const partes = String(dataISO).split('-');
+        if (partes.length === 3) return `${partes[2]}-${partes[1]}-${partes[0]}`;
+        return dataISO;
+      } catch (e) { return dataISO; }
+    }
+
+    function formatarDataParaPlanilha(data) {
+      if (!data) return '';
+      if (/^\d{2}-\d{2}-\d{4}$/.test(data)) return data;
+      try {
+        const d = new Date(data);
+        if (!isNaN(d.getTime())) {
+          return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+        }
+        return data;
+      } catch (e) { return data; }
+    }
+
+    function getDataAtualFormatada() {
+      const h = new Date();
+      return `${String(h.getDate()).padStart(2, '0')}-${String(h.getMonth() + 1).padStart(2, '0')}-${h.getFullYear()}`;
+    }
+
+    function getDataAtualExtenso() {
+      const h = new Date();
+      const meses = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+      return `${h.getDate()} de ${meses[h.getMonth()]} de ${h.getFullYear()}`;
+    }
+
+    const DISCIPLINAS = {
+      'LP': 'Língua Portuguesa', 'MAT': 'Matemática', 'CIE': 'Ciências',
+      'HIST': 'História', 'GEO': 'Geografia', 'ING': 'Inglês',
+      'EDFIS': 'Educação Física', 'ARTE': 'Artes', 'MUSICA': 'Música'
+    };
+    const DISCIPLINAS_LIST = ['LP', 'MAT', 'CIE', 'HIST', 'GEO', 'ING', 'EDFIS', 'ARTE', 'MUSICA'];
+
+    const CARGO_DISCIPLINAS = {
+      'professor-regente': ['LP', 'MAT', 'CIE', 'HIST', 'GEO'],
+      'professor-artes': ['ARTE'], 'professor-musica': ['MUSICA'],
+      'professor-ingles': ['ING'], 'professor-ef': ['EDFIS']
+    };
+
+    const STATUS_MAP = {
+      'ATIVO': { label: '✅ Ativo', class: 'concluido' },
+      'BXTR': { label: '📤 Baixa Transferência', class: 'inativo' },
+      'REMA': { label: '🔄 Remanejado', class: 'remanejado' },
+      'TRAN': { label: '🚫 Transferido', class: 'transferido' }
+    };
+
+    const isAlunoAtivo = status => { const s = (status || '').toUpperCase().trim(); return s === 'ATIVO' || s === ''; };
+    const getStatusLabel = status => STATUS_MAP[(status || '').toUpperCase().trim()]?.label || '✅ Ativo';
+    const getStatusClass = status => STATUS_MAP[(status || '').toUpperCase().trim()]?.class || 'concluido';
+
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbwNOBi4UyfTxwTYltbqi9HLCqZjbZ96nxjPXwqUeQbMi3YOQ5MLlDlyXEZFlrGycTRr/exec';
+
+    // ==================== [BLOCO 17] HELPERS, CONFIGURAÇÃO DA PLANILHA & ESTADO GLOBAL ====================
+    const texto = v => (v === null || v === undefined) ? '' : String(v).trim();
+    const escapeHtml = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    const isAtivo = v => { const s = texto(v).toUpperCase(); return s === '' || !['NÃO','NAO','FALSE','N','0'].includes(s); };
+    const normalizarTurma = v => texto(v).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\bANO\b/g, '').replace(/[^A-Z0-9]/g, '');
+    const formatarNomeTurma = t => { const m = t.match(/^(\d+)([A-Z])$/); return m ? `${m[1]}º Ano ${m[2]}` : t; };
+    const normalizarNome = v => texto(v).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^PROF(ESSOR|ESSORA)?\.?\s/, '').replace(/\s+/g, ' ').trim();
+
+    function valorCelula(cell) {
+      if (!cell) return '';
+      const v = cell.v;
+      if (v === null || v === undefined) return cell.f || '';
+      if (typeof v === 'string') {
+        const m = /^Date\((\d+),(\d+),(\d+)/.exec(v);
+        if (m) return formatarDataParaExibicao(new Date(Number(m[1]), Number(m[2]), Number(m[3])).toISOString().split('T')[0]);
+      }
+      return v;
+    }
+
+    function labelTurma(turma) {
+      const tn = normalizarTurma(turma);
+      return (escolaData.turmasLabel && escolaData.turmasLabel[tn]) ? escolaData.turmasLabel[tn] : formatarNomeTurma(tn);
+    }
+
+    function mostrarToast(mensagem, tipo = 'success') {
+      const box = document.getElementById('toastContainer');
+      const cor = tipo === 'error' ? 'bg-rose-600' : tipo === 'warning' ? 'bg-amber-600' : tipo === 'info' ? 'bg-indigo-600' : 'bg-emerald-600';
+      const el = document.createElement('div');
+      el.className = `${cor} text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium transition`;
+      el.textContent = mensagem;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 4000);
+    }
+
+    const SHEET_CONFIG = {
+      sheetId: '1vfgwXNrZuQ8KBcjCuJB_5RKUQ3imAYbAHsMX1yG3It0',
+      abas: {
+        alunos: 'TURMAS_ALUNOS', atribuicoes: 'ATRIBUICOES', notas: 'NOTAS_BIMESTRAIS',
+        presencas: 'PRESENCAS', conteudos: 'CONTEUDOS', observacoes: 'OBSERVACOES',
+        relatoriosSolicitados: 'RELATORIOS_SOLICITADOS', relatoriosGerados: 'RELATORIOS_GERADOS',
+        professores: 'PROFESSORES', atestados: 'ATESTADOS',
+        arquivosEquipe: 'ARQUIVOS_EQUIPE', chat: 'CHAT'
+      }
+    };
+
+    let dadosPlanilha = {
+      alunos: [], atribuicoes: [], notas: [], presencas: [], conteudos: [], observacoes: [],
+      relatoriosSolicitados: [], relatoriosGerados: [], professores: [], atestados: [],
+      arquivosEquipe: [], chat: []
+    };
+
+    let escolaData = { turmas: [], turmasLabel: {}, alunos: {}, professores: [] };
+    let db = {
+      atribuicoes: {}, notas: {}, presencas: {}, observacoes: {}, conteudos: {},
+      relatoriosGerados: [], solicitacoes: [], relatoriosPreenchidos: [], atestados: [],
+      arquivosEquipe: []
+    };
+
+    let relatoriosVisualizados = new Set();
+    let relatoriosNaoVisualizados = new Set();
+
+    // ==================== [BLOCO 18] RELATÓRIOS VISUALIZADOS, NOTAS & GAS ====================
+    function marcarRelatorioComoVisualizado(idRelatorio) {
+      relatoriosVisualizados.add(idRelatorio);
+      relatoriosNaoVisualizados.delete(idRelatorio);
+      atualizarNotificacoes();
+      localStorage.setItem('relatoriosVisualizados', JSON.stringify([...relatoriosVisualizados]));
+    }
+
+    function marcarComoVisualizado(idRelatorio) {
+      marcarRelatorioComoVisualizado(idRelatorio);
+      filtrarRelatorios();
+    }
+
+    function marcarTodosComoVistos() {
+      (db.relatoriosPreenchidos || []).forEach(r => {
+        const id = r.ID_Relatorio || `${r.aluno}_${r.bimestre}_${r.professor}_${r.tipo || 'pedagogico'}`;
+        relatoriosVisualizados.add(id);
+      });
+      relatoriosNaoVisualizados.clear();
+      localStorage.setItem('relatoriosVisualizados', JSON.stringify([...relatoriosVisualizados]));
+      atualizarNotificacoes();
+      filtrarRelatorios();
+      mostrarToast('✅ Todos os relatórios marcados como visualizados.', 'success');
+    }
+
+    function toggleExpandirRelatorio(id) {
+      const el = document.getElementById('corpo-' + id);
+      const r = (db.relatoriosPreenchidos || []).find(x => (x.ID_Relatorio || `${x.aluno}_${x.bimestre}_${x.professor}_${x.tipo || 'pedagogico'}`) === id);
+      if (el && r) el.textContent = r.relatorio || 'Sem conteúdo';
+    }
+
+    function carregarRelatoriosVisualizados() {
+      try {
+        const saved = localStorage.getItem('relatoriosVisualizados');
+        if (saved) relatoriosVisualizados = new Set(JSON.parse(saved));
+      } catch (e) {}
+      relatoriosNaoVisualizados.clear();
+      (db.relatoriosPreenchidos || []).forEach(r => {
+        const id = r.ID_Relatorio || `${r.aluno}_${r.bimestre}_${r.professor}_${r.tipo || 'pedagogico'}`;
+        if (!relatoriosVisualizados.has(id)) relatoriosNaoVisualizados.add(id);
+      });
+    }
+
+    function atualizarNotificacoes() {
+      const count = relatoriosNaoVisualizados.size;
+      ['notificacaoRelatorios', 'notificacaoRelatoriosBadge', 'notificacaoRelatoriosSidebar'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (count > 0) { el.textContent = count; el.classList.remove('hidden'); }
+        else el.classList.add('hidden');
+      });
+      renderNotificacoesPainel();
+    }
+
+    function getProfessorDisciplina(tipo) {
+      if (!tipo) return null;
+      const t = tipo.toUpperCase().trim();
+      const mapa = { 'ARTE': 'ARTE', 'ARTES': 'ARTE', 'MÚSICA': 'MUSICA', 'MUSICA': 'MUSICA', 'INGLÊS': 'ING', 'INGLES': 'ING', 'EDUCAÇÃO FÍSICA': 'EDFIS', 'EDUCACAO FISICA': 'EDFIS', 'EDUCAÇÃO FISICA': 'EDFIS', 'EF': 'EDFIS', 'ED. FÍSICA': 'EDFIS', 'ED. FISICA': 'EDFIS' };
+      for (const [k, v] of Object.entries(mapa)) if (t.includes(k) || t === k) return v;
+      if (t === 'REGENTE' || t === 'PROFESSOR REGENTE') return null;
+      for (const [disc, nome] of Object.entries(DISCIPLINAS)) if (t.includes(disc) || t === nome.toUpperCase()) return disc;
+      return null;
+    }
+
+    function getNotaDisciplina(turma, aluno, disciplina, bimestre) {
+      const t = normalizarTurma(turma);
+      return db.notas[t]?.[aluno]?.[disciplina]?.[bimestre] || 0;
+    }
+
+    function setNotaDisciplina(turma, aluno, disciplina, bimestre, valor) {
+      const t = normalizarTurma(turma);
+      if (!db.notas[t]) db.notas[t] = {};
+      if (!db.notas[t][aluno]) db.notas[t][aluno] = {};
+      if (!db.notas[t][aluno][disciplina]) db.notas[t][aluno][disciplina] = { 1: 0, 2: 0, 3: 0, 4: 0 };
+      db.notas[t][aluno][disciplina][bimestre] = parseFloat(valor) || 0;
+    }
+
+    function calcularMediaDisciplina(turma, aluno, disciplina) {
+      let soma = 0, count = 0;
+      for (let bim = 1; bim <= 4; bim++) {
+        const nota = getNotaDisciplina(turma, aluno, disciplina, bim);
+        if (nota > 0) { soma += nota; count++; }
+      }
+      return count > 0 ? soma / count : 0;
+    }
+
+    function calcularMediaGeralAluno(turma, aluno) {
+      let soma = 0, count = 0;
+      DISCIPLINAS_LIST.forEach(d => {
+        const m = calcularMediaDisciplina(turma, aluno, d);
+        if (m > 0) { soma += m; count++; }
+      });
+      return count > 0 ? soma / count : 0;
+    }
+
+    async function enviarParaGAS(acao, payload) {
+      try {
+        await fetch(GAS_URL, {
+          method: 'POST', mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ acao, payload })
+        });
+        return { success: true, message: 'Requisição enviada com sucesso' };
+      } catch (error) {
+        try {
+          const formData = new FormData();
+          formData.append('data', JSON.stringify({ acao, payload }));
+          await fetch(GAS_URL, { method: 'POST', mode: 'no-cors', body: formData });
+          return { success: true, message: 'Requisição enviada via FormData' };
+        } catch (e2) {
+          return { success: false, error: 'Falha ao enviar: ' + error.message };
+        }
+      }
+    }
+
+    // ==================== [BLOCO 19] CARREGAMENTO DA PLANILHA (GVIZ) ====================
+    async function carregarDadosPlanilha() {
+      const loading = document.getElementById('loadingOverlay');
+      loading.classList.remove('hidden');
+      try {
+        await Promise.all(Object.entries(SHEET_CONFIG.abas).map(([k, aba]) => carregarAbaEspecifica(aba, k)));
+        atualizarBancoDados();
+        carregarRelatoriosVisualizados();
+        atualizarNotificacoes();
+
+        if (currentUser.cargo === 'coordenacao') {
+          carregarProfessoresAtribuicao(); carregarTurmasSelect(); carregarSolicitacaoTurmas();
+          carregarDeclaracaoTurmas(); renderVisaoGeralTurmas(); renderSolicitacoes();
+          renderRelatoriosRecebidos(); carregarFiltrosRelatorios();
+        }
+        if (currentUser.cargo === 'secretaria') {
+          inicializarDadosSecretaria(); atualizarDashboardSecretaria(); carregarAlunosSecretaria();
+          carregarMatriculasSecretaria(); carregarProfessoresSecretaria();
+          carregarFrequenciaSelectsSecretaria(); carregarAtestadosSelects(); carregarAtestados();
+        }
+        if (currentUser.cargo && currentUser.cargo.startsWith('professor')) {
+          const profId = getProfessorIdByNome(currentUser.nome);
+          if (profId) {
+            const prof = getProfessorById(profId);
+            if (prof) {
+              currentUser.professorData = prof;
+              currentUser.disciplina = getProfessorDisciplina(prof.tipo);
+              currentUser.turmas = getTurmasByProfessor(profId);
+            }
+            renderMinhasTurmas(); carregarDisciplinasProfessor();
+            if (turmaSelecionada) {
+              carregarTabelaNotas(); carregarPresenca(); carregarConteudos();
+              carregarObservacoes(); carregarRelatorios(); carregarAlunosSelects();
+            }
+          }
+        }
+        if (currentUser.cargo) {
+          carregarArquivosEquipe();
+          carregarContatosChat();
+        }
+
+        const totalAlunos = dadosPlanilha.alunos.filter(a => isAlunoAtivo(a.Status)).length;
+        const totalProfessores = escolaData.professores.length;
+        const status = document.getElementById('dataStatus');
+        if (status) status.innerHTML = `✅ ${totalAlunos} alunos ativos • ${totalProfessores} professores sincronizados`;
+        document.getElementById('syncStatus').textContent = 'Sincronizado';
+        document.getElementById('syncDot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 flex-shrink-0';
+      } catch (error) {
+        document.getElementById('syncStatus').textContent = 'Erro de sync';
+        document.getElementById('syncDot').className = 'w-2.5 h-2.5 rounded-full bg-rose-500 flex-shrink-0';
+        mostrarToast('❌ Erro ao carregar dados da planilha.', 'error');
+      } finally {
+        loading.classList.add('hidden');
+      }
+    }
+
+    async function carregarAbaEspecifica(nomeAba, chave) {
+      try {
+        const url = `https://docs.google.com/spreadsheets/d/${SHEET_CONFIG.sheetId}/gviz/tq?tqx=out:json&headers=1&sheet=${encodeURIComponent(nomeAba)}&_=${Date.now()}`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error();
+        const text = await response.text();
+        const data = JSON.parse(text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1));
+        if (data.table && data.table.rows) {
+          const cols = data.table.cols.map((c, i) => texto(c.label) || c.id || `coluna_${i}`);
+          dadosPlanilha[chave] = data.table.rows.map(row => {
+            const obj = {};
+            (row.c || []).forEach((cell, i) => { obj[cols[i]] = valorCelula(cell); });
+            return obj;
+          });
+        } else { dadosPlanilha[chave] = []; }
+      } catch { dadosPlanilha[chave] = []; }
+    }
+
+    async function carregarNotasTurma(turma) {
+      try {
+        const nomeAba = `NOTAS_BIMESTRAIS_${normalizarTurma(turma)}`;
+        const url = `https://docs.google.com/spreadsheets/d/${SHEET_CONFIG.sheetId}/gviz/tq?tqx=out:json&headers=1&sheet=${encodeURIComponent(nomeAba)}&_=${Date.now()}`;
+        const response = await fetch(url);
+        if (!response.ok) return [];
+        const text = await response.text();
+        const data = JSON.parse(text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1));
+        if (!data.table?.rows) return [];
+        const notas = [];
+        data.table.rows.forEach(row => {
+          const obj = {};
+          (row.c || []).forEach((cell, i) => { obj[data.table.cols[i]?.label || ''] = cell ? cell.v : ''; });
+          const aluno = obj.Nome_Aluno || '', turmaAluno = obj.Turma || '';
+          if (aluno && turmaAluno) {
+            const notasAluno = { aluno, turma: turmaAluno, disciplinas: {} };
+            DISCIPLINAS_LIST.forEach(disc => {
+              notasAluno.disciplinas[disc] = {};
+              for (let bim = 1; bim <= 4; bim++) notasAluno.disciplinas[disc][bim] = parseFloat(obj[`${disc}-${bim}`]) || 0;
+            });
+            notas.push(notasAluno);
+          }
+        });
+        return notas;
+      } catch { return []; }
+    }
+
+    async function contarFaltasAluno(turma, aluno) {
+      try {
+        const nomeAba = `PRESENCA_${normalizarTurma(turma)}`;
+        const url = `https://docs.google.com/spreadsheets/d/${SHEET_CONFIG.sheetId}/gviz/tq?tqx=out:json&headers=1&sheet=${encodeURIComponent(nomeAba)}&_=${Date.now()}`;
+        const response = await fetch(url);
+        if (!response.ok) return 0;
+        const text = await response.text();
+        const data = JSON.parse(text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1));
+        if (!data.table?.rows) return 0;
+        let faltas = 0;
+        data.table.rows.forEach(row => {
+          const cells = row.c || [];
+          let nomeAluno = '';
+          data.table.cols.forEach((col, i) => {
+            if (col.label === 'Nome_Aluno' || col.label === 'Nome' || i === 0) nomeAluno = cells[i] ? String(cells[i].v).trim() : '';
+          });
+          if (nomeAluno === aluno) {
+            for (let j = 3; j < cells.length; j++) {
+              const v = cells[j] ? String(cells[j].v).toUpperCase() : '';
+              if (['F', 'FALTA', 'FALTOU'].includes(v)) faltas++;
+            }
+          }
+        });
+        return faltas;
+      } catch { return 0; }
+    }
+
+    // ==================== [BLOCO 20] ATUALIZAR BANCO DE DADOS LOCAL & HELPERS ====================
+    function atualizarBancoDados() {
+      const professoresMap = new Map();
+      (dadosPlanilha.professores || []).forEach(prof => {
+        const id = texto(prof.ID_Professor || prof.IDProfessor || prof.id);
+        const nome = texto(prof.Nome_Professor || prof.NomeProfessor || prof.nome || prof.Nome);
+        if (id && nome) {
+          professoresMap.set(id, {
+            id, nome: nome.toUpperCase(), tipo: texto(prof.Tipo || 'Regente'),
+            vinculo: texto(prof.Vínculo || prof.Vinculo || 'Efetivo'), etnia: texto(prof.Etnia || ''),
+            telefone: texto(prof.Telefone || ''), email: texto(prof.Email || prof['E-mail'] || ''),
+            status: texto(prof.Status || 'ATIVO').toUpperCase()
+          });
+        }
+      });
+      (dadosPlanilha.atribuicoes || []).forEach(attr => {
+        const id = texto(attr.ID_Professor || attr.IDProfessor), nome = texto(attr.Nome_Professor || attr.NomeProfessor);
+        if (id && nome && !professoresMap.has(id) && isAtivo(attr.Ativo)) {
+          professoresMap.set(id, { id, nome: nome.toUpperCase(), tipo: texto(attr.Tipo) || 'Regente', vinculo: 'Efetivo', etnia: '', telefone: '', email: '', status: 'ATIVO' });
+        }
+      });
+      escolaData.professores = Array.from(professoresMap.values()).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+
+      const novosAlunos = {}; escolaData.turmasLabel = {};
+      (dadosPlanilha.alunos || []).forEach(aluno => {
+        const bruta = texto(aluno.Turma), turma = normalizarTurma(bruta);
+        const nome = texto(aluno.Nome_Aluno || aluno.Nome).toUpperCase();
+        if (!turma || !nome) return;
+        if (!escolaData.turmasLabel[turma]) escolaData.turmasLabel[turma] = bruta;
+        if (!novosAlunos[turma]) novosAlunos[turma] = [];
+        if (!novosAlunos[turma].find(a => a.nome === nome)) {
+          novosAlunos[turma].push({
+            nome, status: texto(aluno.Status || 'ATIVO').toUpperCase(),
+            numero: parseInt(texto(aluno.Numero)) || 0, ra: texto(aluno.RA || '').toUpperCase(),
+            digra: texto(aluno.Dig_RA || '').toUpperCase(), ufra: texto(aluno['UF-RA'] || aluno.UF_RA || '').toUpperCase(),
+            serie: texto(aluno.Serie || ''), dataNascimento: texto(aluno.Data_Nascimento || aluno.DataNascimento || ''),
+            situacao: texto(aluno.Situacao || '')
+          });
+        }
+      });
+      Object.keys(novosAlunos).forEach(t => novosAlunos[t].sort((a, b) => (a.numero || 999) - (b.numero || 999)));
+      escolaData.alunos = novosAlunos;
+      escolaData.turmas = Object.keys(novosAlunos).sort();
+
+      const novasAtribuicoes = {};
+      (dadosPlanilha.atribuicoes || []).forEach(attr => {
+        const profId = texto(attr.ID_Professor || attr.IDProfessor), turma = normalizarTurma(attr.Turma);
+        if (!profId || !turma || !isAtivo(attr.Ativo)) return;
+        if (!novasAtribuicoes[profId]) novasAtribuicoes[profId] = [];
+        if (!novasAtribuicoes[profId].includes(turma)) novasAtribuicoes[profId].push(turma);
+      });
+      db.atribuicoes = novasAtribuicoes;
+
+      db.conteudos = {};
+      (dadosPlanilha.conteudos || []).forEach(c => {
+        const turma = normalizarTurma(c.Turma);
+        if (turma) {
+          if (!db.conteudos[turma]) db.conteudos[turma] = [];
+          db.conteudos[turma].push({ data: formatarDataParaExibicao(c.Data || ''), disciplina: c.Disciplina || '', conteudo: c.Conteudo || '', objetivos: c.Objetivos || '' });
+        }
+      });
+
+      db.observacoes = {};
+      (dadosPlanilha.observacoes || []).forEach(o => {
+        const turma = normalizarTurma(o.Turma);
+        if (turma) {
+          if (!db.observacoes[turma]) db.observacoes[turma] = [];
+          db.observacoes[turma].push({ data: formatarDataParaExibicao(o.Data || ''), aluno: o.Aluno || '', observacao: o.Observacao || '', tipo: o.Tipo || 'Neutra' });
+        }
+      });
+
+      db.solicitacoes = (dadosPlanilha.relatoriosSolicitados || []).map(s => ({
+        turma: normalizarTurma(s.Turma), aluno: texto(s.Aluno), bimestre: s.Bimestre || '1',
+        tipo: s.Tipo || 'pedagogico', data: formatarDataParaExibicao(s.Data_Solicitacao || ''),
+        status: s.Status || 'Pendente', dataConclusao: formatarDataParaExibicao(s.Data_Conclusao || ''), observacoes: s.Observacoes || ''
+      }));
+
+      db.relatoriosGerados = (dadosPlanilha.relatoriosGerados || []).map(r => ({
+        ID_Relatorio: r.ID_Relatorio || gerarIDLocal(), Data_Geracao: formatarDataParaExibicao(r.Data_Geracao || ''),
+        Turma: normalizarTurma(r.Turma), Aluno: texto(r.Aluno), Bimestre: r.Bimestre || '1',
+        Tipo: r.Tipo || 'pedagogico', Professor: r.Professor || '', Notas: r.Notas || '',
+        Media: parseFloat(r.Media) || 0, Presenca: parseFloat(r.Presenca) || 0,
+        Observacoes: r.Observacoes || '', Recomendacao: r.Recomendacao || '',
+        Conteudo: r.Conteudo || '', Visto: r.Visto || '', Data_Visto: formatarDataParaExibicao(r.Data_Visto || '')
+      }));
+
+      if (!db.relatoriosPreenchidos) db.relatoriosPreenchidos = [];
+      db.relatoriosGerados.forEach(r => {
+        const existe = db.relatoriosPreenchidos.some(p => p.aluno === r.Aluno && p.bimestre === r.Bimestre && p.professor === r.Professor && p.turma === r.Turma && p.tipo === r.Tipo);
+        if (!existe && r.Conteudo) {
+          db.relatoriosPreenchidos.push({
+            turma: r.Turma, aluno: r.Aluno, bimestre: r.Bimestre, tipo: r.Tipo || 'pedagogico',
+            professor: r.Professor, relatorio: r.Conteudo, data: r.Data_Geracao || getDataAtualFormatada(),
+            dataEnvio: r.Data_Geracao || getDataAtualFormatada(), status: 'Enviado',
+            ID_Relatorio: r.ID_Relatorio || `${r.Aluno}_${r.Bimestre}_${r.Professor}_${r.Tipo || 'pedagogico'}`,
+            visto: r.Visto || '', dataVisto: r.Data_Visto || '', notas: r.Notas || '', media: r.Media || 0, presenca: r.Presenca || 0
+          });
+        }
+      });
+
+      db.atestados = (dadosPlanilha.atestados || []).map(a => {
+        const turma = normalizarTurma(a.Turma), aluno = texto(a.Aluno);
+        if (!turma || !aluno) return null;
+        const data = texto(a.Data_Atestado || a.Data);
+        return {
+          id: texto(a.ID_ATESTADO || 'ATEST_' + Date.now() + '_' + Math.floor(Math.random() * 10000)),
+          turma, aluno, data, dias: parseInt(texto(a.Dias_Afastado || a.Dias)) || 0,
+          status: texto(a.Status || 'ATIVO'), dataRegistro: texto(a.Data_Registro || getDataAtualFormatada()),
+          semana: texto(a.Semana || getSemanaData(data))
+        };
+      }).filter(Boolean);
+
+      db.arquivosEquipe = (dadosPlanilha.arquivosEquipe || []).map(a => ({
+        id: texto(a.ID || a.id), remetente: texto(a.Remetente || a.De || '').toUpperCase(),
+        remetenteCargo: texto(a.RemetenteCargo || a.Cargo || ''),
+        destinatario: texto(a.Destinatario || a.Para || '').toUpperCase(),
+        nome: texto(a.Nome_Arquivo || a.Nome || ''), url: texto(a.URL || a.Link || ''),
+        mensagem: texto(a.Mensagem || ''), data: formatarDataParaExibicao(a.Data || '')
+      })).filter(a => a.nome);
+    }
+
+    const gerarIDLocal = () => 'REL_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+    const getAlunosByTurma = (turma, apenasAtivos = true) => {
+      const als = escolaData.alunos[normalizarTurma(turma)] || [];
+      return apenasAtivos ? als.filter(a => isAlunoAtivo(a.status)) : als;
+    };
+    const getStatusAluno = (turma, nome) => (escolaData.alunos[normalizarTurma(turma)] || []).find(a => a.nome === nome)?.status || 'ATIVO';
+    const getDadosAluno = (turma, nome) => (escolaData.alunos[normalizarTurma(turma)] || []).find(a => a.nome === nome) || null;
+    const getTurmasByProfessor = profId => db.atribuicoes[profId] || [];
+    const getProfessorById = id => escolaData.professores.find(p => p.id === id);
+    const getProfessorIdByNome = nome => escolaData.professores.find(p => normalizarNome(p.nome) === normalizarNome(nome))?.id || null;
+    const getUltimosRegistros = (regs, lim = 10) => regs.slice(-lim).reverse();
+
+    function getSemanaData(data) {
+      if (!data) return '';
+      const d = new Date(data);
+      if (isNaN(d.getTime())) return '';
+      const dom = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
+      return `${String(dom.getDate()).padStart(2, '0')}-${String(dom.getMonth() + 1).padStart(2, '0')}-${dom.getFullYear()}`;
+    }
