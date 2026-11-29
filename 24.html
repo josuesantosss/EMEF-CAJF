@@ -1172,24 +1172,25 @@
 
     async function enviarParaGAS(acao, payload) {
       try {
-        await fetch(GAS_URL, {
-          method: 'POST', mode: 'no-cors',
-          headers: { 'Content-Type': 'application/json' },
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          redirect: 'follow',
           body: JSON.stringify({ acao, payload })
         });
-        return { success: true, message: 'Requisição enviada com sucesso' };
-      } catch (error) {
-        try {
-          const formData = new FormData();
-          formData.append('data', JSON.stringify({ acao, payload }));
-          await fetch(GAS_URL, { method: 'POST', mode: 'no-cors', body: formData });
-          return { success: true, message: 'Requisição enviada via FormData' };
-        } catch (e2) {
-          return { success: false, error: 'Falha ao enviar: ' + error.message };
+        const txt = await res.text();
+        if (txt.includes('accounts.google.com')) {
+          throw new Error('Web App do GAS não está publicado para "Qualquer pessoa".');
         }
+        return JSON.parse(txt);
+      } catch (error) {
+        console.error('Erro GAS:', error);
+        return { success: false, error: error.message };
       }
     }
 
+
+  
     // ==================== [BLOCO 19] CARREGAMENTO DA PLANILHA (GVIZ) ====================
     async function carregarDadosPlanilha() {
       const loading = document.getElementById('loadingOverlay');
@@ -2425,7 +2426,7 @@
       document.getElementById('modalRelatorio').classList.add('active');
     }
 
-    // ==================== [BLOCO 28] ENVIO DE ARQUIVOS ENTRE USUÁRIOS ====================
+// ==================== [BLOCO 28] ENVIO DE ARQUIVOS ENTRE USUÁRIOS ====================
     let arquivoEquipeSelecionado = null;
 
     function getListaEquipe() {
@@ -2466,28 +2467,41 @@
       const destinatarios = sel.includes('__TODOS__') ? getListaEquipe().map(u => u.nome) : sel;
       if (!destinatarios.length) return alert('Selecione ao menos um destinatário.');
 
+      const btn = document.getElementById('btnEnviarArquivoEquipe');
+      btn.disabled = true;
+      btn.textContent = '⏳ Enviando arquivo...';
+
       const reader = new FileReader();
       reader.onload = async () => {
-        const base64 = String(reader.result).split(',')[1];
-        const msg = document.getElementById('arquivoMensagem').value.trim();
-        const res = await enviarParaGAS('uploadArquivoEquipe', {
-          remetente: currentUser.nome, remetenteCargo: currentUser.cargo,
-          destinatarios, mensagem: msg, nomeArquivo: arquivoEquipeSelecionado.name,
-          mimeType: arquivoEquipeSelecionado.type, file: base64, data: getDataAtualFormatada()
-        });
-        if (res.success) {
-          destinatarios.forEach(d => db.arquivosEquipe.push({
-            id: 'ARQ_' + Date.now(), remetente: currentUser.nome, remetenteCargo: currentUser.cargo,
-            destinatario: d, nome: arquivoEquipeSelecionado.name, url: res.url || '', mensagem: msg, data: getDataAtualFormatada()
-          }));
-          arquivoEquipeSelecionado = null;
-          document.getElementById('arquivoInputFile').value = '';
-          document.getElementById('arquivoMensagem').value = '';
-          document.getElementById('arquivoPreviewBox').classList.add('hidden');
-          document.getElementById('btnEnviarArquivoEquipe').disabled = true;
-          carregarArquivosEquipe();
-          mostrarToast('✅ Arquivo enviado para a equipe!', 'success');
-        } else mostrarToast('❌ Erro ao enviar arquivo.', 'error');
+        try {
+          const base64 = String(reader.result).split(',')[1];
+          const msg = document.getElementById('arquivoMensagem').value.trim();
+          const res = await enviarParaGAS('uploadArquivoEquipe', {
+            remetente: currentUser.nome, remetenteCargo: currentUser.cargo,
+            destinatarios, mensagem: msg, nomeArquivo: arquivoEquipeSelecionado.name,
+            mimeType: arquivoEquipeSelecionado.type, file: base64, data: getDataAtualFormatada()
+          });
+          if (res.success) {
+            destinatarios.forEach(d => db.arquivosEquipe.push({
+              id: 'ARQ_' + Date.now(), remetente: currentUser.nome, remetenteCargo: currentUser.cargo,
+              destinatario: d, nome: arquivoEquipeSelecionado.name, url: res.url || '', mensagem: msg, data: getDataAtualFormatada()
+            }));
+            arquivoEquipeSelecionado = null;
+            document.getElementById('arquivoInputFile').value = '';
+            document.getElementById('arquivoMensagem').value = '';
+            document.getElementById('arquivoPreviewBox').classList.add('hidden');
+            carregarArquivosEquipe();
+            mostrarToast('✅ Arquivo salvo no Drive e registrado na planilha!', 'success');
+          } else {
+            btn.disabled = false;
+            mostrarToast('❌ ' + (res.error || 'Erro ao enviar arquivo.'), 'error');
+          }
+        } catch (err) {
+          btn.disabled = false;
+          mostrarToast('❌ Erro: ' + err.message, 'error');
+        } finally {
+          btn.textContent = '📤 Enviar Arquivo';
+        }
       };
       reader.readAsDataURL(arquivoEquipeSelecionado);
     }
@@ -2516,72 +2530,245 @@
       document.getElementById('arquivosRecebidosLista').innerHTML = recebidos.length ? recebidos.slice().reverse().map(a => renderItem(a, false)).join('') : '<p class="text-slate-400 text-xs text-center py-6">Nenhum arquivo recebido.</p>';
       document.getElementById('arquivosEnviadosLista').innerHTML = enviados.length ? enviados.slice().reverse().map(a => renderItem(a, true)).join('') : '<p class="text-slate-400 text-xs text-center py-6">Nenhum arquivo enviado.</p>';
     }
+    
+// ==================== [BLOCO 29] CHAT INTERNO DA EQUIPE, POPUPS & NOTIFICAÇÕES ====================
+    const CHAT = {
+      aberto: false, contatoAtual: null, contatos: [],
+      usuario: null, perfil: null, poll: null, enviando: false,
+      naoLidasAnteriores: {}, primeiroCarregamento: true
+    };
 
-    // ==================== [BLOCO 29] CHAT INTERNO DA EQUIPE & NOTIFICAÇÕES ====================
-    const CHAT = { aberto: false, contatoAtual: null, contatos: [], mensagens: [], usuario: null, perfil: null, poll: null, enviando: false };
+    function tocarSomNotificacao() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.frequency.value = 880; o.type = 'sine';
+        g.gain.setValueAtTime(0.0001, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+        o.start(); o.stop(ctx.currentTime + 0.4);
+      } catch (e) {}
+    }
+
+    function mostrarPopupNotificacao(n, onClickCallback = null) {
+      const container = document.getElementById('popupContainer');
+      if (!container) return;
+
+      if (n.popupDomId) {
+        const antigo = document.getElementById(n.popupDomId);
+        if (antigo) antigo.remove();
+      }
+
+      const popup = document.createElement('div');
+      if (n.popupDomId) popup.id = n.popupDomId;
+      popup.className = `popup-notif tipo-${n.tipo || 'mensagem'} ${onClickCallback ? 'cursor-pointer' : ''}`;
+      popup.innerHTML = `
+        <div class="text-2xl flex-shrink-0">${n.iconeCustom || '📩'}</div>
+        <div class="flex-1 min-w-0">
+          <div class="font-bold text-slate-800 text-xs leading-snug mb-0.5">${n.tituloHtml || escapeHtml(n.titulo || 'Nova mensagem')}</div>
+          <div class="text-slate-600 text-xs break-words">${escapeHtml(n.descricao || '')}</div>
+          <div class="text-slate-400 text-[10px] mt-1">${escapeHtml(n.data || getDataAtualFormatada())}</div>
+        </div>
+        <button class="popup-close text-slate-400 hover:text-slate-700 text-lg leading-none" aria-label="Fechar">×</button>
+      `;
+
+      if (onClickCallback) {
+        popup.addEventListener('click', (e) => {
+          if (e.target.classList.contains('popup-close')) return;
+          onClickCallback();
+          popup.classList.remove('show');
+          setTimeout(() => popup.remove(), 300);
+        });
+      }
+
+      popup.querySelector('.popup-close').addEventListener('click', (e) => {
+        e.stopPropagation();
+        popup.classList.remove('show');
+        setTimeout(() => popup.remove(), 300);
+      });
+
+      container.appendChild(popup);
+      tocarSomNotificacao();
+      requestAnimationFrame(() => popup.classList.add('show'));
+
+      setTimeout(() => {
+        if (popup.parentNode) {
+          popup.classList.remove('show');
+          setTimeout(() => popup.remove(), 350);
+        }
+      }, 9000);
+    }
 
     function chatInit(nome, cargo) {
-      CHAT.usuario = normalizarNome(nome); CHAT.perfil = cargo;
+      CHAT.usuario = normalizarNome(nome);
+      CHAT.perfil = cargo;
+      CHAT.naoLidasAnteriores = {};
+      CHAT.primeiroCarregamento = true;
       document.getElementById('chatFloatBtn').classList.remove('hidden');
-      carregarContatosChat();
+
+      atualizarChatRapido();
       if (CHAT.poll) clearInterval(CHAT.poll);
-      CHAT.poll = setInterval(() => { if (CHAT.usuario) carregarContatosChat(); }, 10000);
+      CHAT.poll = setInterval(() => {
+        if (CHAT.usuario) atualizarChatRapido();
+      }, 6000);
     }
 
     function chatLogout() {
       if (CHAT.poll) clearInterval(CHAT.poll);
       CHAT.usuario = null; CHAT.aberto = false; CHAT.contatoAtual = null;
+      CHAT.naoLidasAnteriores = {}; CHAT.primeiroCarregamento = true;
       document.getElementById('chatFloatBtn').classList.add('hidden');
       document.getElementById('chatPanel').classList.remove('open');
+      document.querySelectorAll('.popup-notif').forEach(el => el.remove());
     }
 
     function chatToggle() {
       CHAT.aberto = !CHAT.aberto;
       document.getElementById('chatPanel').classList.toggle('open', CHAT.aberto);
-      if (CHAT.aberto) carregarContatosChat();
+      if (CHAT.aberto) atualizarChatRapido();
     }
 
-    function chatVoltarListaMobile() { document.getElementById('chatPanel')?.classList.remove('mobile-in-chat'); }
+    function chatVoltarListaMobile() {
+      document.getElementById('chatPanel')?.classList.remove('mobile-in-chat');
+    }
+
+    async function atualizarChatRapido() {
+      if (!CHAT.usuario) return;
+      await carregarAbaEspecifica(SHEET_CONFIG.abas.chat, 'chat');
+      carregarContatosChat();
+      if (CHAT.aberto && CHAT.contatoAtual) renderMensagensChatLocal();
+    }
+
+    function verificarNovasMensagensPopup(contatosNovos) {
+      contatosNovos.forEach(c => {
+        const key = normalizarNome(c.nome);
+        const qtdAtual = Number(c.naoLidas) || 0;
+        const qtdAnt = Number(CHAT.naoLidasAnteriores[key]) || 0;
+        const abertaComEle = CHAT.aberto && CHAT.contatoAtual && normalizarNome(CHAT.contatoAtual.nome) === key;
+
+        if (!abertaComEle && qtdAtual > 0 && (CHAT.primeiroCarregamento || qtdAtual > qtdAnt)) {
+          const resumo = c.ultimaMsgNaoLida
+            ? `“${String(c.ultimaMsgNaoLida).substring(0, 90)}${String(c.ultimaMsgNaoLida).length > 90 ? '...' : ''}”`
+            : (qtdAtual === 1 ? 'Enviou 1 nova mensagem.' : `Enviou ${qtdAtual} novas mensagens.`);
+
+          mostrarPopupNotificacao({
+            popupDomId: 'popup_chat_' + key.replace(/\s+/g, '_'),
+            tipo: 'mensagem',
+            iconeCustom: '📩',
+            tituloHtml: `🔔 Nova mensagem de ${escapeHtml(c.nome)} <span class="bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase">${escapeHtml(c.cargo)}</span>`,
+            descricao: resumo,
+            data: `💬 ${qtdAtual} não lida(s) • Clique para responder`
+          }, () => {
+            if (!CHAT.aberto) chatToggle();
+            chatAbrirContato(c.nome, c.cargo);
+          });
+        }
+        CHAT.naoLidasAnteriores[key] = qtdAtual;
+      });
+      CHAT.primeiroCarregamento = false;
+    }
 
     function carregarContatosChat() {
       if (!CHAT.usuario) return;
       const linhas = dadosPlanilha.chat || [];
-      const unreadMap = {};
-      linhas.forEach(r => {
-        const de = normalizarNome(r.DeNome || r.DeUsuario || ''), para = normalizarNome(r.ParaNome || r.ParaUsuario || '');
+      const unreadMap = {}, ultimaMsgMap = {}, ordemRecenteMap = {};
+
+      linhas.forEach((r, idx) => {
+        const de = normalizarNome(r.DeNome || r.DeUsuario || '');
+        const para = normalizarNome(r.ParaNome || r.ParaUsuario || '');
         const lida = ['SIM', 'TRUE', '1'].includes(texto(r.Lida).toUpperCase());
-        if (para === CHAT.usuario && de !== CHAT.usuario && !lida) unreadMap[de] = (unreadMap[de] || 0) + 1;
+
+        if (de === CHAT.usuario && para) ordemRecenteMap[para] = idx + 1;
+        if (para === CHAT.usuario && de && de !== CHAT.usuario) {
+          ordemRecenteMap[de] = idx + 1;
+          if (!lida) {
+            unreadMap[de] = (unreadMap[de] || 0) + 1;
+            ultimaMsgMap[de] = texto(r.Mensagem || '');
+          }
+        }
       });
-      CHAT.contatos = getListaEquipe().map(u => ({ ...u, naoLidas: unreadMap[normalizarNome(u.nome)] || 0 }));
-      const total = CHAT.contatos.reduce((s, c) => s + c.naoLidas, 0);
+
+      const finais = getListaEquipe().map(u => {
+        const k = normalizarNome(u.nome);
+        return {
+          ...u,
+          naoLidas: unreadMap[k] || 0,
+          ultimaMsgNaoLida: ultimaMsgMap[k] || '',
+          ordemRecente: ordemRecenteMap[k] || 0
+        };
+      });
+
+      verificarNovasMensagensPopup(finais);
+      CHAT.contatos = finais;
+
+      const total = finais.reduce((s, c) => s + c.naoLidas, 0);
       const b = document.getElementById('chatFloatBadge');
-      if (b) { if (total > 0) { b.textContent = total; b.classList.remove('hidden'); } else b.classList.add('hidden'); }
+      if (b) {
+        if (total > 0) { b.textContent = total > 99 ? '99+' : total; b.classList.remove('hidden'); }
+        else b.classList.add('hidden');
+      }
+
       renderContatosChat();
       renderNotificacoesPainel();
     }
 
     function renderContatosChat() {
       const q = (document.getElementById('chatBuscaContato')?.value || '').toLowerCase();
-      const lista = CHAT.contatos.filter(c => c.nome.toLowerCase().includes(q) || c.cargo.toLowerCase().includes(q));
+      // Ordenação: 1º não lidas no topo, 2º conversa mais recente, 3º ordem alfabética
+      const lista = CHAT.contatos
+        .filter(c => c.nome.toLowerCase().includes(q) || c.cargo.toLowerCase().includes(q))
+        .sort((a, b) =>
+          (b.naoLidas - a.naoLidas) ||
+          (b.ordemRecente - a.ordemRecente) ||
+          a.nome.localeCompare(b.nome, 'pt-BR')
+        );
+
       document.getElementById('chatContatosLista').innerHTML = lista.map(c => {
-        const ativo = CHAT.contatoAtual?.nome === c.nome, tem = c.naoLidas > 0;
-        return `<div onclick="chatAbrirContato('${c.nome.replace(/'/g,"\\'")}','${escapeHtml(c.cargo)}')" class="flex items-center gap-2 p-2 rounded-lg cursor-pointer hover:bg-slate-200 ${ativo ? 'bg-indigo-100' : ''} ${tem ? 'chat-contato-nao-lida' : ''}">
-          <div class="w-8 h-8 rounded-full ${tem ? 'bg-rose-600' : 'bg-indigo-600'} text-white text-xs font-bold flex items-center justify-center flex-shrink-0">${c.nome[0]}</div>
-          <div class="flex-1 min-w-0"><div class="font-semibold text-xs truncate">${escapeHtml(c.nome)}</div><div class="text-[10px] text-slate-500 uppercase truncate">${escapeHtml(c.cargo)}</div></div>
+        const ativo = CHAT.contatoAtual?.nome === c.nome;
+        const tem = c.naoLidas > 0;
+        return `<div onclick="chatAbrirContato('${c.nome.replace(/'/g,"\\'")}','${escapeHtml(c.cargo)}')"
+                     class="flex items-center gap-2 p-2 rounded-lg cursor-pointer hover:bg-slate-200 transition ${ativo ? 'bg-indigo-100' : ''} ${tem ? 'chat-contato-nao-lida' : ''}">
+          <div class="w-8 h-8 rounded-full ${tem ? 'bg-rose-600' : 'bg-indigo-600'} text-white text-xs font-bold flex items-center justify-center flex-shrink-0">
+            ${tem ? '📩' : escapeHtml(c.nome[0])}
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-1 font-semibold text-xs ${tem ? 'text-rose-700 font-bold' : 'text-slate-800'}">
+              <span class="truncate">${escapeHtml(c.nome)}</span>
+              ${tem ? '<span class="pulse-unread text-xs">🔔</span>' : ''}
+            </div>
+            <div class="text-[10px] text-slate-500 uppercase truncate">${escapeHtml(c.cargo)}</div>
+          </div>
           ${tem ? `<span class="bg-rose-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">${c.naoLidas}</span>` : ''}
         </div>`;
       }).join('') || '<p class="text-xs text-slate-400 p-2">Sem contatos.</p>';
     }
 
-    function chatAbrirContato(nome, cargo) {
+    async function chatAbrirContato(nome, cargo) {
       CHAT.contatoAtual = { nome, cargo };
+      const k = normalizarNome(nome);
+      CHAT.naoLidasAnteriores[k] = 0;
+
+      // Marca localmente como lida para resposta imediata na interface
+      (dadosPlanilha.chat || []).forEach(r => {
+        if (normalizarNome(r.DeNome || r.DeUsuario || '') === k && normalizarNome(r.ParaNome || r.ParaUsuario || '') === CHAT.usuario) {
+          r.Lida = 'SIM';
+        }
+      });
+
       document.getElementById('chatPanel')?.classList.add('mobile-in-chat');
       document.getElementById('chatVazio').classList.add('hidden');
       document.getElementById('chatConversa').classList.remove('hidden');
       document.getElementById('chatComTitulo').textContent = nome;
       document.getElementById('chatComSubtitulo').textContent = cargo;
       document.getElementById('chatComAvatar').textContent = nome[0];
+
+      carregarContatosChat();
       renderMensagensChatLocal();
+
+      // Marca como lida na planilha em segundo plano
+      enviarParaGAS('marcarMensagensChatLidas', { deNome: nome, paraNome: currentUser.nome }).catch(() => {});
     }
 
     function renderMensagensChatLocal() {
@@ -2594,9 +2781,11 @@
       const box = document.getElementById('chatMensagens');
       box.innerHTML = msgs.length ? msgs.map(m => {
         const minha = normalizarNome(m.DeNome || m.DeUsuario || '') === eu;
+        const lida = ['SIM', 'TRUE', '1'].includes(texto(m.Lida).toUpperCase());
         return `<div class="max-w-[78%] flex flex-col ${minha ? 'self-end items-end' : 'self-start'}">
           <div class="px-3 py-2 rounded-xl text-xs ${minha ? 'bg-indigo-600 text-white' : 'bg-white border text-slate-800'}">${escapeHtml(m.Mensagem || '')}</div>
-          <span class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(m.Data || '')}</span></div>`;
+          <span class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(m.Data || '')}${minha && lida ? ' ✓✓' : ''}</span>
+        </div>`;
       }).join('') : '<p class="text-center text-xs text-slate-400 my-auto">Inicie a conversa! 👋</p>';
       box.scrollTop = box.scrollHeight;
     }
@@ -2607,9 +2796,14 @@
       const inp = document.getElementById('chatInputMsg'), txt = inp.value.trim();
       if (!txt) return;
       CHAT.enviando = true; inp.value = '';
-      const reg = { DeNome: currentUser.nome, DePerfil: currentUser.cargo, ParaNome: CHAT.contatoAtual.nome, ParaPerfil: CHAT.contatoAtual.cargo, Mensagem: txt, Data: getDataAtualFormatada(), Lida: 'NAO' };
+      const reg = {
+        DeNome: currentUser.nome, DePerfil: currentUser.cargo,
+        ParaNome: CHAT.contatoAtual.nome, ParaPerfil: CHAT.contatoAtual.cargo,
+        Mensagem: txt, Data: getDataAtualFormatada(), Lida: 'NAO'
+      };
       dadosPlanilha.chat.push(reg);
       renderMensagensChatLocal();
+      carregarContatosChat();
       await enviarParaGAS('enviarMensagemChat', reg);
       CHAT.enviando = false;
     }
@@ -2653,15 +2847,13 @@
     setInterval(async () => {
       if (!currentUser.cargo) return;
       await Promise.all([
-        carregarAbaEspecifica(SHEET_CONFIG.abas.chat, 'chat'),
         carregarAbaEspecifica(SHEET_CONFIG.abas.arquivosEquipe, 'arquivosEquipe'),
         ...(currentUser.cargo === 'coordenacao' ? [carregarAbaEspecifica(SHEET_CONFIG.abas.relatoriosGerados, 'relatoriosGerados')] : [])
       ]);
       atualizarBancoDados();
       carregarRelatoriosVisualizados();
       atualizarNotificacoes();
-      carregarContatosChat();
-      if (CHAT.aberto && CHAT.contatoAtual) renderMensagensChatLocal();
+      carregarArquivosEquipe();
     }, 30000);
   </script>
 </body>
