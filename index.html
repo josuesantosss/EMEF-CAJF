@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="app-version" content="v3.5">
+  <meta name="app-version" content="v3.6">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
@@ -164,20 +164,20 @@
       </div>
 
       <div class="bg-indigo-50 border-l-4 border-indigo-500 p-3 rounded-lg text-xs text-indigo-900 mb-5">
-        <strong>🔐 Acesso Restrito à Equipe:</strong> Informe seu usuário e senha cadastrados pela administração escolar.
+        <strong>🔐 Acesso Restrito à Equipe:</strong> Entre com seu <b>primeiro nome (sem acento)</b> e sua senha cadastrada.
       </div>
 
       <div id="loginErroBox" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-lg p-3 mb-4 font-medium"></div>
 
       <form id="loginForm" class="space-y-4 text-sm">
         <div>
-          <label for="loginUsuario" class="block text-xs font-semibold text-slate-600 mb-1">Usuário</label>
+          <label for="loginUsuario" class="block text-xs font-semibold text-slate-600 mb-1">Usuário (Primeiro Nome sem acento)</label>
           <div class="relative">
             <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
               <i class="fa-solid fa-user"></i>
             </span>
-            <input type="text" id="loginUsuario" autocomplete="username" placeholder="Digite seu usuário (ex: admin)" required
-                   class="w-full border-2 border-slate-200 rounded-lg pl-9 pr-3 py-2.5 focus:border-indigo-500 outline-none">
+            <input type="text" id="loginUsuario" autocomplete="username" placeholder="Digite seu primeiro nome (ex: maria)" required
+                   class="w-full border-2 border-slate-200 rounded-lg pl-9 pr-3 py-2.5 focus:border-indigo-500 outline-none lowercase">
           </div>
         </div>
 
@@ -1045,7 +1045,7 @@
           </div>
         </div>
 
-        <!-- ==================== [BLOCO 12C] MODAIS DE SEGURANÇA: ALTERAR SENHA & GESTÃO DE USUÁRIOS ==================== -->
+ <!-- ==================== [BLOCO 12C] MODAIS DE SEGURANÇA: ALTERAR SENHA & GESTÃO DE USUÁRIOS ==================== -->
         <!-- MODAL: ALTERAR MINHA SENHA -->
         <div id="modalAlterarSenha" class="modal-overlay">
           <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
@@ -1095,7 +1095,7 @@
             <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
               <div>
                 <h3 class="font-bold text-slate-800 text-base">👥 Usuários e Senhas (Aba LOGIN)</h3>
-                <p class="text-xs text-slate-500">Senhas armazenadas com criptografia SHA-256 + Salt exclusivo</p>
+                <p class="text-xs text-slate-500">Usuário gerado pelo primeiro nome sem acento • Senhas criptografadas (SHA-256 + Salt)</p>
               </div>
               <div class="flex items-center gap-2">
                 <button type="button" id="btnImportarProfsLogin" onclick="importarProfessoresLogin()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
@@ -1111,12 +1111,12 @@
               <div class="font-bold text-slate-700" id="formUsuarioLoginTitulo">➕ Cadastrar Novo Acesso</div>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
-                  <label class="font-semibold text-slate-600 block mb-1">Usuário de Login *</label>
-                  <input type="text" id="usrLoginUser" required placeholder="ex: maria.helena" class="w-full border rounded-lg px-2.5 py-2 bg-white outline-none focus:border-indigo-500">
+                  <label class="font-semibold text-slate-600 block mb-1">Nome Completo (Planilha) *</label>
+                  <input type="text" id="usrLoginNome" oninput="preencherUsuarioPrimeiroNome(this.value)" required placeholder="EX: MARIA HELENA" class="w-full border rounded-lg px-2.5 py-2 bg-white uppercase outline-none focus:border-indigo-500">
                 </div>
                 <div>
-                  <label class="font-semibold text-slate-600 block mb-1">Nome Completo (Planilha) *</label>
-                  <input type="text" id="usrLoginNome" required placeholder="EX: MARIA HELENA" class="w-full border rounded-lg px-2.5 py-2 bg-white uppercase outline-none focus:border-indigo-500">
+                  <label class="font-semibold text-slate-600 block mb-1">Usuário (1º Nome sem acento) *</label>
+                  <input type="text" id="usrLoginUser" oninput="sanitizarCampoUsuario(this)" required placeholder="ex: maria" class="w-full border rounded-lg px-2.5 py-2 bg-white lowercase font-mono outline-none focus:border-indigo-500">
                 </div>
                 <div>
                   <label class="font-semibold text-slate-600 block mb-1">Cargo / Perfil *</label>
@@ -1139,7 +1139,7 @@
                 </div>
               </div>
               <div class="flex flex-wrap justify-between items-center gap-2 pt-1">
-                <span class="text-[11px] text-slate-500">💡 Para professores, o <b>Nome Completo</b> deve ser igual ao cadastrado na aba PROFESSORES.</span>
+                <span class="text-[11px] text-slate-500">💡 Ao digitar o <b>Nome Completo</b>, o usuário é preenchido automaticamente com o primeiro nome sem acento.</span>
                 <div class="flex gap-2">
                   <button type="button" onclick="limparFormUsuarioLogin()" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold">Limpar</button>
                   <button type="submit" id="btnSalvarUsuarioLogin" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">💾 Salvar Usuário</button>
@@ -4080,11 +4080,33 @@
       }
     }
 
-    // ==================== [BLOCO 28C] GESTÃO DE SENHAS E USUÁRIOS (ABA LOGIN) ====================
+// ==================== [BLOCO 28C] GESTÃO DE SENHAS E USUÁRIOS (ABA LOGIN) ====================
     let listaUsuariosLoginCache = [];
 
     function usuarioPodeGerenciarLogins() {
       return ['admin', 'direcao', 'vice-direcao', 'secretaria', 'coordenacao'].includes(currentUser.cargo);
+    }
+
+    function gerarPrimeiroNomeSemAcento(textoNome) {
+      const limpo = String(textoNome || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+      return (limpo.split(/\s+/)[0] || '').replace(/[^a-z0-9]/g, '');
+    }
+
+    function preencherUsuarioPrimeiroNome(nomeCompleto) {
+      // Só preenche automaticamente durante novo cadastro (não sobrescreve usuário em edição)
+      if (document.getElementById('usrLoginId')?.value) return;
+      const inpUser = document.getElementById('usrLoginUser');
+      if (!inpUser) return;
+      inpUser.value = gerarPrimeiroNomeSemAcento(nomeCompleto);
+    }
+
+    function sanitizarCampoUsuario(inp) {
+      if (!inp) return;
+      inp.value = gerarPrimeiroNomeSemAcento(inp.value);
     }
 
     function abrirModalAlterarSenha(obrigatoria = false) {
@@ -4231,10 +4253,11 @@
       btn.disabled = true;
       btn.textContent = '⏳ Salvando...';
 
+      const usuarioLimpo = gerarPrimeiroNomeSemAcento(document.getElementById('usrLoginUser').value);
       const res = await enviarParaGAS('salvarUsuarioLogin', {
         cargoSolicitante: currentUser.cargo,
         id: document.getElementById('usrLoginId').value || '',
-        usuario: document.getElementById('usrLoginUser').value.trim().toLowerCase(),
+        usuario: usuarioLimpo,
         nome: document.getElementById('usrLoginNome').value.trim().toUpperCase(),
         cargo: document.getElementById('usrLoginCargo').value,
         senha: document.getElementById('usrLoginSenha').value
@@ -4289,7 +4312,7 @@
 
     async function importarProfessoresLogin() {
       if (!usuarioPodeGerenciarLogins()) return;
-      if (!confirm('Deseja criar automaticamente logins para todos os professores ativos da aba PROFESSORES que ainda não possuem acesso?\n\nA senha provisória será: emef1234')) return;
+      if (!confirm('Deseja criar automaticamente logins (usando o primeiro nome sem acento) para todos os professores ativos da aba PROFESSORES que ainda não possuem acesso?\n\nA senha provisória será: emef1234')) return;
 
       const btn = document.getElementById('btnImportarProfsLogin');
       btn.disabled = true;
