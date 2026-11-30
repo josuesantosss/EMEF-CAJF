@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="app-version" content="v3.11">
+  <meta name="app-version" content="v3.12">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
@@ -638,144 +638,138 @@
           </div>
         </section>
 
-<!-- ==================== [BLOCO 09B] COORDENAÇÃO: ATRIBUIÇÃO DINÂMICA DE SALAS ==================== -->
-          <div id="coordenacao-atribuicao" class="section-container hidden space-y-5">
-            <div class="bg-white rounded-2xl border p-5 shadow-xs space-y-4">
-              <div class="flex flex-wrap justify-between items-start gap-3 border-b pb-3">
-                <div>
-                  <h3 class="text-lg font-bold text-slate-800">🎯 Atribuição Dinâmica de Salas</h3>
-                  <p class="text-xs text-slate-500">Selecione o professor (Regente ou Especialista) e marque todas as salas em que ele leciona.</p>
-                </div>
-                <button type="button" onclick="recarregarAtribuicoesDinamicas()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
-                  🔄 Sincronizar Planilha
+<!-- ==================== [BLOCO 09B] COORDENAÇÃO: SALAS (4 DROPDOWNS) & GESTÃO DE PROFESSORES ==================== -->
+          <div id="coordenacao-atribuicao" class="section-container hidden space-y-6">
+            <!-- Barra Superior: Cadastrar Nova Sala + Salvar Tudo -->
+            <div class="bg-white rounded-2xl border p-5 shadow-xs flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <h3 class="text-lg font-bold text-slate-800">🎯 Atribuição de Salas e Professores</h3>
+                <p class="text-xs text-slate-500">Cadastre novas salas, defina Regente, Artes, Inglês e Educação Física por turma e gerencie o quadro docente.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="recarregarAtribuicoesDinamicas()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+                  🔄 Sincronizar
                 </button>
-              </div>
-
-              <!-- Passo 1: Escolher Professor e Data -->
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
-                <div class="md:col-span-2">
-                  <label for="atribSelectProfessor" class="block text-xs font-bold text-slate-600 mb-1">1. Selecione o Professor *</label>
-                  <select id="atribSelectProfessor" onchange="aoSelecionarProfessorAtribuicao(this.value)"
-                          class="w-full border-2 border-slate-200 focus:border-indigo-500 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-800 bg-white outline-none transition">
-                    <option value="">-- Escolha um professor --</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label for="atribDataInput" class="block text-xs font-bold text-slate-600 mb-1">Data de Vigência</label>
-                  <input type="date" id="atribDataInput" class="w-full border-2 border-slate-200 focus:border-indigo-500 rounded-xl px-3 py-2 text-sm bg-white outline-none">
-                </div>
-              </div>
-
-              <!-- Badge informativo do perfil selecionado -->
-              <div id="atribPerfilInfoBox" class="hidden rounded-xl p-3 border text-xs flex flex-wrap items-center justify-between gap-2"></div>
-
-              <!-- Passo 2: Grade Dinâmica de Salas -->
-              <div id="atribSalasContainer" class="hidden space-y-3 pt-2">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="text-xs font-bold text-slate-700">2. Marque as Salas Atribuídas:</span>
-                  <div class="flex flex-wrap gap-1.5 text-[11px]">
-                    <button type="button" onclick="selecionarAtalhoTurmasAtrib('TODAS')" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold border border-indigo-200">
-                      ✅ Marcar Todas
-                    </button>
-                    <button type="button" onclick="selecionarAtalhoTurmasAtrib('MANHA')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold border border-sky-200">
-                      🌅 Só Manhã
-                    </button>
-                    <button type="button" onclick="selecionarAtalhoTurmasAtrib('TARDE')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 font-semibold border border-amber-200">
-                      🌇 Só Tarde
-                    </button>
-                    <button type="button" onclick="selecionarAtalhoTurmasAtrib('NENHUMA')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold">
-                      Limpar Seleção
-                    </button>
-                  </div>
-                </div>
-
-                <div id="atribGridTurmas" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
-
-                <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t">
-                  <div id="atribResumoSelecao" class="text-xs font-semibold text-slate-600">0 sala(s) selecionada(s)</div>
-                  <button type="button" id="btnSalvarAtribuicoesLote" onclick="salvarAtribuicoesProfessorDinamico()"
-                          class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold shadow-sm transition">
-                    💾 Salvar Atribuições na Planilha
-                  </button>
-                </div>
+                <button type="button" onclick="abrirModalNovaSalaCoord()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition">
+                  <i class="fa-solid fa-plus mr-1"></i> Cadastrar Nova Sala
+                </button>
+                <button type="button" id="btnSalvarTodasSalasCoord" onclick="salvarTodasAtribuicoesPorSala()"
+                        class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition">
+                  💾 Salvar Atribuições na Planilha
+                </button>
               </div>
             </div>
 
-            <!-- Quadro Geral Resumido de Atribuições (Regentes x Especialistas) -->
-            <div class="bg-white rounded-2xl border p-5 shadow-xs space-y-3">
-              <div class="flex flex-wrap justify-between items-center gap-2">
-                <h4 class="text-sm font-bold text-slate-800">📋 Quadro Atual de Professores por Sala</h4>
-                <input type="text" id="atribFiltroQuadro" oninput="renderizarQuadroAtribuicoesGeral()" placeholder="🔎 Filtrar sala ou professor..."
+            <!-- Filtro Rápido de Salas -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <input type="text" id="coordFiltroSalasAtrib" oninput="renderizarCardsSalasAtribuicao()"
+                     placeholder="🔎 Filtrar sala (ex: 3º ANO A) ou nome do professor..."
+                     class="w-full sm:max-w-sm border-2 border-slate-200 focus:border-indigo-500 rounded-xl px-3.5 py-2 text-xs bg-white outline-none">
+              <span id="coordContadorSalasBadge" class="text-xs font-bold text-slate-500">0 sala(s)</span>
+            </div>
+
+            <!-- GRADE DE DIVS POR SALA (CADA SALA COM OS 4 DROPDOWNS) -->
+            <div id="coordGridSalasAtribuicao" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+
+            <!-- PAINEL DA COORDENAÇÃO: CADASTRAR E EXCLUIR PROFESSORES (EFETIVO OU CONTRATADO) -->
+            <div class="bg-white rounded-2xl border p-5 shadow-xs space-y-4">
+              <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
+                <div>
+                  <h4 class="text-base font-bold text-slate-800">👩‍🏫 Quadro de Professores (Cadastrar / Excluir)</h4>
+                  <p class="text-xs text-slate-500">Cadastre ou remova professores <b>Efetivos</b> ou <b>Contratados</b> em qualquer categoria (Regente ou Especialista).</p>
+                </div>
+                <span id="coordTotalProfsBadge" class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">0 professor(es)</span>
+              </div>
+
+              <!-- Formulário de Cadastro Rápido de Professor -->
+              <form id="formCoordCadastrarProfessor" onsubmit="cadastrarProfessorCoordSubmit(event)" class="bg-slate-50 border rounded-xl p-4 space-y-3 text-xs">
+                <div class="font-bold text-slate-700">➕ Cadastrar Novo Professor na Planilha</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  <div class="lg:col-span-2">
+                    <label class="font-semibold text-slate-600 block mb-1">Nome Completo *</label>
+                    <input type="text" id="coordNovoProfNome" required placeholder="EX: ANA PAULA SILVA"
+                           class="w-full border rounded-lg px-3 py-2 bg-white uppercase outline-none focus:border-indigo-500">
+                  </div>
+                  <div>
+                    <label class="font-semibold text-slate-600 block mb-1">Categoria *</label>
+                    <select id="coordNovoProfTipo" required class="w-full border rounded-lg px-2.5 py-2 bg-white outline-none focus:border-indigo-500">
+                      <option value="Regente">📘 Professor Regente</option>
+                      <option value="Arte">🎨 Professor de Artes</option>
+                      <option value="Inglês">🌎 Professor de Inglês</option>
+                      <option value="Educação Física">🏃 Professor de Edu. Física</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="font-semibold text-slate-600 block mb-1">Vínculo *</label>
+                    <select id="coordNovoProfVinculo" required class="w-full border rounded-lg px-2.5 py-2 bg-white outline-none focus:border-indigo-500">
+                      <option value="Efetivo">Efetivo</option>
+                      <option value="Contratado">Contratado</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="font-semibold text-slate-600 block mb-1">Telefone (opcional)</label>
+                    <input type="text" id="coordNovoProfTelefone" placeholder="(17) 99999-9999"
+                           class="w-full border rounded-lg px-2.5 py-2 bg-white outline-none focus:border-indigo-500">
+                  </div>
+                </div>
+                <div class="flex justify-end">
+                  <button type="submit" id="btnCoordSalvarNovoProf" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold shadow-xs transition">
+                    ➕ Cadastrar Professor
+                  </button>
+                </div>
+              </form>
+
+              <!-- Lista de Professores com Botão Excluir -->
+              <div class="flex items-center justify-between gap-2">
+                <input type="text" id="coordFiltroListaProfs" oninput="renderizarListaProfessoresCoord()"
+                       placeholder="🔎 Buscar professor por nome, categoria ou vínculo..."
                        class="w-full sm:max-w-xs border rounded-lg px-3 py-1.5 text-xs outline-none focus:border-indigo-500">
               </div>
-              <div id="atribQuadroGeralLista" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+
+              <div class="border rounded-xl overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-slate-100 text-slate-700 font-bold border-b">
+                    <tr>
+                      <th class="px-3 py-2.5">Nome do Professor</th>
+                      <th class="px-3 py-2.5">Categoria</th>
+                      <th class="px-3 py-2.5">Vínculo</th>
+                      <th class="px-3 py-2.5">Salas Atribuídas</th>
+                      <th class="px-3 py-2.5 text-right">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody id="coordTabelaProfessoresBody" class="divide-y"></tbody>
+                </table>
+              </div>
             </div>
           </div>
 
-      <!-- ==================== [BLOCO 09B] COORDENAÇÃO: ATRIBUIÇÃO DE REGENTES E ESPECIALISTAS ==================== -->
-          <div id="coordenacao-atribuicao" class="section-container hidden space-y-6">
-            <!-- Cabeçalho Geral -->
-            <div class="bg-white rounded-2xl border p-5 shadow-xs flex flex-wrap justify-between items-center gap-3">
-              <div>
-                <h3 class="text-lg font-bold text-slate-800">🎯 Atribuição de Salas — Regentes e Especialistas</h3>
-                <p class="text-xs text-slate-500">Defina os professores regentes por turma e marque as salas de cada especialista. Tudo é sincronizado com a aba <b>ATRIBUICOES</b>.</p>
+          <!-- MODAL: CADASTRAR NOVA SALA (COORDENAÇÃO) -->
+          <div id="modalNovaSalaCoord" class="modal-overlay">
+            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
+              <div class="flex justify-between items-center border-b pb-3">
+                <h3 class="font-bold text-slate-800 text-base">🏫 Cadastrar Nova Sala</h3>
+                <button type="button" onclick="fecharModal('modalNovaSalaCoord')" class="text-slate-400 hover:text-slate-700 text-xl leading-none">×</button>
               </div>
-              <button type="button" onclick="recarregarAtribuicoesDinamicas()" class="px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
-                🔄 Sincronizar Planilha
-              </button>
-            </div>
-
-            <!-- BLOCO 1: PROFESSORES REGENTES (TURMA -> DROPDOWN COM TODOS OS PROFESSORES) -->
-            <div class="bg-white rounded-2xl border p-5 shadow-xs space-y-4">
-              <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
+              <form id="formNovaSalaCoord" onsubmit="confirmarNovaSalaCoordSubmit(event)" class="space-y-3 text-sm">
                 <div>
-                  <h4 class="text-base font-bold text-blue-900">📘 1. Atribuição de Professores Regentes</h4>
-                  <p class="text-xs text-slate-500">Selecione no dropdown o professor (Titular ou Contratado) responsável por cada turma.</p>
+                  <label class="text-xs font-semibold text-slate-600 block mb-1">Nome da Sala / Turma *</label>
+                  <input type="text" id="inputNovaSalaNome" required placeholder="Ex: 1º ANO D ou 5º ANO E"
+                         class="w-full border-2 border-slate-200 focus:border-indigo-500 rounded-xl px-3 py-2.5 uppercase font-bold outline-none">
                 </div>
-                <button type="button" id="btnSalvarRegentesLote" onclick="salvarAtribuicaoRegentesTabela()"
-                        class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition">
-                  💾 Salvar Regentes na Planilha
-                </button>
-              </div>
-
-              <div class="border rounded-xl overflow-x-auto">
-                <table class="w-full text-left text-xs">
-                  <thead class="bg-slate-100 text-slate-700 font-bold border-b">
-                    <tr>
-                      <th class="px-4 py-3 w-48 sm:w-56">Turma / Sala</th>
-                      <th class="px-4 py-3">Professor Regente (Titulares e Contratados)</th>
-                    </tr>
-                  </thead>
-                  <tbody id="tabelaAtribRegentesBody" class="divide-y"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- BLOCO 2: PROFESSORES ESPECIALISTAS (PROFESSOR -> CHECKBOXES DE TODAS AS SALAS) -->
-            <div class="bg-white rounded-2xl border p-5 shadow-xs space-y-4">
-              <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
                 <div>
-                  <h4 class="text-base font-bold text-purple-900">🎨 2. Atribuição de Professores Especialistas</h4>
-                  <p class="text-xs text-slate-500">Marque as caixas das salas em que cada professor especialista leciona.</p>
+                  <label class="text-xs font-semibold text-slate-600 block mb-1">Período (opcional)</label>
+                  <select id="inputNovaSalaPeriodo" class="w-full border rounded-xl px-3 py-2 bg-white outline-none focus:border-indigo-500">
+                    <option value="">Não especificar</option>
+                    <option value="MANHÃ">Manhã</option>
+                    <option value="TARDE">Tarde</option>
+                    <option value="INTEGRAL">Integral</option>
+                  </select>
                 </div>
-                <button type="button" id="btnSalvarEspecialistasLote" onclick="salvarAtribuicaoEspecialistasTabela()"
-                        class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition">
-                  💾 Salvar Especialistas na Planilha
-                </button>
-              </div>
-
-              <div class="border rounded-xl overflow-x-auto">
-                <table class="w-full text-left text-xs">
-                  <thead class="bg-slate-100 text-slate-700 font-bold border-b">
-                    <tr>
-                      <th class="px-4 py-3 w-64">Professor Especialista</th>
-                      <th class="px-4 py-3">Salas Atribuídas (Marque as caixas)</th>
-                    </tr>
-                  </thead>
-                  <tbody id="tabelaAtribEspecialistasBody" class="divide-y"></tbody>
-                </table>
-              </div>
+                <div class="flex justify-end gap-2 pt-2 border-t">
+                  <button type="button" onclick="fecharModal('modalNovaSalaCoord')" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Cancelar</button>
+                  <button type="submit" id="btnSalvarNovaSalaCoord" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">✅ Criar Sala</button>
+                </div>
+              </form>
             </div>
           </div>
 
@@ -4543,17 +4537,22 @@
       }
     }
 
- // ==================== [BLOCO 28D] ATRIBUIÇÃO DE REGENTES (DROPDOWN) & ESPECIALISTAS (CHECKBOXES) ====================
+ // ==================== [BLOCO 28D] COORDENAÇÃO: SALAS (4 DROPDOWNS) & GESTÃO DE PROFESSORES ====================
+    let salasExtrasCoord = new Set();
+
     function obterTodasTurmasEscolaOrdenadas() {
       const setTurmas = new Set();
 
-      // 1) Busca em db.turmas
+      // Salas recém-cadastradas na sessão atual
+      salasExtrasCoord.forEach(t => { if (t) setTurmas.add(t); });
+
+      // 1) db.turmas
       Object.keys(db.turmas || {}).forEach(t => {
         const norm = normalizarTurma(t);
         if (norm && norm !== 'SEM TURMA') setTurmas.add(norm);
       });
 
-      // 2) Busca em escolaData.turmas e escolaData.alunos
+      // 2) escolaData.turmas e escolaData.alunos
       (escolaData.turmas || []).forEach(t => {
         const nome = typeof t === 'string' ? t : (t?.turma || t?.nome || t?.Turma || t?.Nome || t?.Sala || '');
         const norm = normalizarTurma(nome);
@@ -4565,7 +4564,7 @@
         if (norm && norm !== 'SEM TURMA') setTurmas.add(norm);
       });
 
-      // 3) Busca direto em dadosPlanilha
+      // 3) dadosPlanilha (abas brutas)
       if (typeof dadosPlanilha !== 'undefined' && dadosPlanilha) {
         (dadosPlanilha.turmas || []).forEach(r => {
           const nome = r?.Turma || r?.turma || r?.Nome || r?.nome || r?.Sala || Object.values(r || {})[0] || '';
@@ -4587,41 +4586,77 @@
       return Array.from(setTurmas).sort((a, b) => a.localeCompare(b, 'pt-BR'));
     }
 
+    function normalizarCategoriaProfessorCoord(tipoRaw) {
+      const t = String(tipoRaw || '')
+        .toUpperCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+      if (t.includes('ARTE')) return 'ARTE';
+      if (t.includes('INGL')) return 'INGLES';
+      if (t.includes('FISIC') || t === 'EF' || t === 'EDFIS') return 'EDFIS';
+      if (t.includes('MUSIC')) return 'MUSICA';
+      return 'REGENTE';
+    }
+
+    function formatarLabelCategoriaCoord(cat) {
+      const mapa = {
+        REGENTE: '📘 Regente',
+        ARTE: '🎨 Artes',
+        INGLES: '🌎 Inglês',
+        EDFIS: '🏃 Edu. Física',
+        MUSICA: '🎵 Música'
+      };
+      return mapa[cat] || '📘 Regente';
+    }
+
     function obterListaCompletaProfessoresEscola() {
       const mapa = new Map();
 
-      // Lê da aba PROFESSORES bruta (preservando Vínculo, Etnia, Telefone, E-mail)
+      // Lê da aba PROFESSORES bruta (aceita qualquer variação de cabeçalho)
       if (typeof dadosPlanilha !== 'undefined' && Array.isArray(dadosPlanilha.professores)) {
         dadosPlanilha.professores.forEach((r, idx) => {
-          const nome = String(r.Nome_Professor || r.Nome || r.Professor || '').trim().toUpperCase();
+          const nome = String(
+            r.Nome_Professor || r.Nome || r.Professor || r.nome_professor || r.nome || r.professor || ''
+          ).trim().toUpperCase();
           if (!nome) return;
-          const id = String(r.ID_Professor || r.ID || r.id || `PROF_${idx + 1}`).trim();
-          const status = String(r.Status || 'ATIVO').trim().toUpperCase();
+
+          const status = String(r.Status || r.status || 'ATIVO').trim().toUpperCase();
           if (status && status !== 'ATIVO') return;
+
+          const id = String(r.ID_Professor || r.ID || r.id_professor || r.id || `PROF_${idx + 1}`).trim();
+          const tipo = String(r.Tipo || r.Disciplina || r.Categoria || r.Cargo || r.tipo || r.disciplina || 'Regente').trim();
+          const vinculo = String(r['Vínculo'] || r.Vinculo || r.vinculo || r.Regime || r.Situacao || '').trim();
+          const etnia = String(r.Etnia || r.etnia || '').trim();
+          const telefone = String(r.Telefone || r.telefone || r.Celular || '').trim();
+          const email = String(r['E-mail'] || r.Email || r.email || '').trim();
 
           mapa.set(normalizarNome(nome), {
             id,
             nome,
-            tipo: String(r.Tipo || r.Disciplina || r.Cargo || 'Regente').trim(),
-            vinculo: String(r['Vínculo'] || r.Vinculo || '').trim(),
-            etnia: String(r.Etnia || '').trim(),
-            telefone: String(r.Telefone || '').trim(),
-            email: String(r['E-mail'] || r.Email || '').trim()
+            tipo,
+            categoria: normalizarCategoriaProfessorCoord(tipo),
+            vinculo,
+            etnia,
+            telefone,
+            email
           });
         });
       }
 
-      // Complementa com escolaData.professores caso algum esteja apenas lá
-      (escolaData.professores || []).forEach(p => {
+      // Complementa com escolaData.professores
+      (escolaData.professores || []).forEach((p, idx) => {
         const nome = String(p.nome || '').trim().toUpperCase();
         if (!nome) return;
         if ((p.status || 'ATIVO').toUpperCase() !== 'ATIVO') return;
         const chave = normalizarNome(nome);
         if (!mapa.has(chave)) {
+          const tipo = String(p.tipo || 'Regente').trim();
           mapa.set(chave, {
-            id: String(p.id || '').trim(),
+            id: String(p.id || `PROF_ED_${idx + 1}`).trim(),
             nome,
-            tipo: String(p.tipo || 'Regente').trim(),
+            tipo,
+            categoria: normalizarCategoriaProfessorCoord(tipo),
             vinculo: String(p.vinculo || '').trim(),
             etnia: String(p.etnia || '').trim(),
             telefone: String(p.telefone || '').trim(),
@@ -4642,170 +4677,199 @@
           const idProf = String(r.ID_Professor || r.id_professor || '').trim();
           const tipo = String(r.Tipo || r.tipo || '').trim();
           if (turma && (nomeProf || idProf)) {
-            lista.push({ idProf, nomeProf, tipo, turma });
+            lista.push({
+              idProf,
+              nomeProf,
+              tipo,
+              categoria: normalizarCategoriaProfessorCoord(tipo),
+              turma
+            });
           }
         });
       }
       return lista;
     }
 
-    // Stubs seguros caso algum outro bloco chame os nomes antigos
+    // Stubs de compatibilidade
     function carregarTurmasSelect() {}
     function renderAtribuicoesList() {}
 
     function carregarProfessoresAtribuicao() {
-      renderizarTabelaAtribRegentes();
-      renderizarTabelaAtribEspecialistas();
+      renderizarCardsSalasAtribuicao();
+      renderizarListaProfessoresCoord();
     }
 
-    function renderizarTabelaAtribRegentes() {
-      const tbody = document.getElementById('tabelaAtribRegentesBody');
-      if (!tbody) return;
+    function renderizarCardsSalasAtribuicao() {
+      const grid = document.getElementById('coordGridSalasAtribuicao');
+      const badge = document.getElementById('coordContadorSalasBadge');
+      if (!grid) return;
 
-      const turmas = obterTodasTurmasEscolaOrdenadas();
+      const todasSalas = obterTodasTurmasEscolaOrdenadas();
       const todosProfs = obterListaCompletaProfessoresEscola();
       const atribuicoes = obterAtribuicoesAtuaisPlanilha();
+      const filtro = (document.getElementById('coordFiltroSalasAtrib')?.value || '').toLowerCase().trim();
 
-      if (!turmas.length) {
-        tbody.innerHTML = '<tr><td colspan="2" class="p-6 text-center text-amber-700 bg-amber-50">⚠️ Nenhuma turma encontrada na planilha. Clique em <b>🔄 Sincronizar Planilha</b>.</td></tr>';
-        return;
-      }
+      const profsRegentes = todosProfs.filter(p => p.categoria === 'REGENTE');
+      const profsArtes = todosProfs.filter(p => p.categoria === 'ARTE');
+      const profsIngles = todosProfs.filter(p => p.categoria === 'INGLES');
+      const profsEdFis = todosProfs.filter(p => p.categoria === 'EDFIS');
 
-      tbody.innerHTML = turmas.map(turma => {
-        const qtdAlunos = (db.turmas?.[turma] || []).length;
-
-        // Encontra quem está atualmente como regente desta sala
-        const atribRegenteSala = atribuicoes.find(a =>
-          a.turma === turma && !isProfessorEspecialista(a.tipo)
-        );
-        const idAtual = atribRegenteSala?.idProf || '';
-        const nomeAtualNorm = normalizarNome(atribRegenteSala?.nomeProf || '');
-
-        const opcoesHtml = todosProfs.map(p => {
-          const selecionado = (idAtual && String(p.id) === String(idAtual)) ||
-                              (!idAtual && nomeAtualNorm && normalizarNome(p.nome) === nomeAtualNorm);
-          const tagVinculo = p.vinculo ? ` • ${p.vinculo}` : '';
-          const tagTipo = p.tipo ? ` (${p.tipo}${tagVinculo})` : '';
-          return `<option value="${escapeHtml(p.id)}" ${selecionado ? 'selected' : ''}>${escapeHtml(p.nome)}${escapeHtml(tagTipo)}</option>`;
+      const montarOptionsCategoria = (listaProfs, atribAtual) => {
+        const idAtual = String(atribAtual?.idProf || '').trim();
+        const nomeAtualNorm = normalizarNome(atribAtual?.nomeProf || '');
+        return listaProfs.map(p => {
+          const sel = (idAtual && String(p.id) === idAtual) ||
+                      (!idAtual && nomeAtualNorm && normalizarNome(p.nome) === nomeAtualNorm);
+          const tagVinc = p.vinculo ? ` (${p.vinculo})` : '';
+          return `<option value="${escapeHtml(p.id)}" ${sel ? 'selected' : ''}>${escapeHtml(p.nome)}${escapeHtml(tagVinc)}</option>`;
         }).join('');
+      };
 
-        return `<tr class="hover:bg-slate-50">
-          <td class="px-4 py-3 font-bold text-slate-800 whitespace-nowrap">
-            🏫 ${escapeHtml(turma)}
-            <span class="block text-[11px] font-normal text-slate-500">${qtdAlunos} aluno(s)</span>
-          </td>
-          <td class="px-4 py-3">
-            <select data-turma-regente="${escapeHtml(turma)}"
-                    class="select-regente-turma w-full border-2 border-slate-200 focus:border-blue-500 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 bg-white outline-none transition">
-              <option value="">-- Sem professor regente atribuído --</option>
-              ${opcoesHtml}
-            </select>
-          </td>
-        </tr>`;
-      }).join('');
-    }
+      const cards = todasSalas.map(sala => {
+        const qtdAlunos = (db.turmas?.[sala] || []).length;
+        const atribsSala = atribuicoes.filter(a => a.turma === sala);
 
-    function renderizarTabelaAtribEspecialistas() {
-      const tbody = document.getElementById('tabelaAtribEspecialistasBody');
-      if (!tbody) return;
+        const atribRegente = atribsSala.find(a => a.categoria === 'REGENTE');
+        const atribArte = atribsSala.find(a => a.categoria === 'ARTE');
+        const atribIngles = atribsSala.find(a => a.categoria === 'INGLES');
+        const atribEdFis = atribsSala.find(a => a.categoria === 'EDFIS');
 
-      const turmas = obterTodasTurmasEscolaOrdenadas();
-      const todosProfs = obterListaCompletaProfessoresEscola();
-      const especialistas = todosProfs.filter(p => isProfessorEspecialista(p.tipo));
-      const atribuicoes = obterAtribuicoesAtuaisPlanilha();
+        if (filtro) {
+          const textoSala = `${sala} ${atribsSala.map(a => a.nomeProf).join(' ')}`.toLowerCase();
+          if (!textoSala.includes(filtro)) return '';
+        }
 
-      if (!especialistas.length) {
-        tbody.innerHTML = '<tr><td colspan="2" class="p-6 text-center text-slate-400">Nenhum professor especialista ativo encontrado na aba PROFESSORES (Arte, Música, Inglês ou Educação Física).</td></tr>';
-        return;
-      }
-
-      if (!turmas.length) {
-        tbody.innerHTML = '<tr><td colspan="2" class="p-6 text-center text-amber-700 bg-amber-50">⚠️ Nenhuma turma encontrada na planilha.</td></tr>';
-        return;
-      }
-
-      tbody.innerHTML = especialistas.map(esp => {
-        const salasDoEsp = new Set(
-          atribuicoes
-            .filter(a =>
-              (esp.id && String(a.idProf) === String(esp.id)) ||
-              normalizarNome(a.nomeProf) === normalizarNome(esp.nome)
-            )
-            .map(a => a.turma)
-        );
-
-        const checkboxesHtml = turmas.map(turma => {
-          const marcada = salasDoEsp.has(turma);
-          return `<label class="cursor-pointer select-none inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition ${
-            marcada ? 'bg-purple-100 border-purple-400 text-purple-900' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-          }" onchange="estilizarLabelCheckboxEsp(this)">
-            <input type="checkbox"
-                   class="chk-especialista-sala accent-purple-600 w-3.5 h-3.5 cursor-pointer"
-                   data-prof-id="${escapeHtml(esp.id)}"
-                   data-turma="${escapeHtml(turma)}"
-                   ${marcada ? 'checked' : ''}>
-            <span>${escapeHtml(turma)}</span>
-          </label>`;
-        }).join('');
-
-        return `<tr class="hover:bg-slate-50 align-top">
-          <td class="px-4 py-3">
-            <div class="font-bold text-slate-800">${escapeHtml(esp.nome)}</div>
-            <div class="mt-1 flex flex-wrap gap-1">
-              <span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold">${escapeHtml(esp.tipo)}</span>
-              ${esp.vinculo ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">${escapeHtml(esp.vinculo)}</span>` : ''}
+        return `<div class="card-sala-atrib bg-white border-2 border-slate-200 hover:border-indigo-300 rounded-2xl p-4 shadow-xs space-y-3 transition" data-sala="${escapeHtml(sala)}">
+          <div class="flex items-center justify-between border-b pb-2.5">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center">🏫</span>
+              <div>
+                <h4 class="font-bold text-sm text-slate-800">${escapeHtml(sala)}</h4>
+                <span class="text-[11px] text-slate-500">${qtdAlunos} aluno(s) matriculado(s)</span>
+              </div>
             </div>
-            <div class="mt-2 flex gap-1.5 text-[10px]">
-              <button type="button" onclick="marcarTodasSalasEspecialista('${escapeHtml(esp.id)}', true)" class="px-2 py-0.5 rounded bg-purple-50 hover:bg-purple-100 text-purple-700 font-semibold border border-purple-200">Todas</button>
-              <button type="button" onclick="marcarTodasSalasEspecialista('${escapeHtml(esp.id)}', false)" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold">Limpar</button>
+            ${salasExtrasCoord.has(sala) && qtdAlunos === 0 ? `
+              <button type="button" onclick="removerSalaTemporariaCoord('${escapeHtml(sala)}')" title="Remover sala vazia" class="text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg text-xs font-bold">✕</button>
+            ` : ''}
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <!-- 1. Professor Regente -->
+            <div>
+              <label class="block font-bold text-blue-900 mb-1">📘 Professor Regente</label>
+              <select data-sala="${escapeHtml(sala)}" data-categoria="REGENTE"
+                      class="sel-atrib-sala w-full border rounded-lg px-2.5 py-2 bg-white text-slate-800 font-medium outline-none focus:border-blue-500">
+                <option value="">-- Selecione Regente --</option>
+                ${montarOptionsCategoria(profsRegentes, atribRegente)}
+              </select>
             </div>
-          </td>
-          <td class="px-4 py-3">
-            <div class="flex flex-wrap gap-2">
-              ${checkboxesHtml}
+
+            <!-- 2. Professor de Artes -->
+            <div>
+              <label class="block font-bold text-pink-900 mb-1">🎨 Professor de Artes</label>
+              <select data-sala="${escapeHtml(sala)}" data-categoria="ARTE"
+                      class="sel-atrib-sala w-full border rounded-lg px-2.5 py-2 bg-white text-slate-800 font-medium outline-none focus:border-pink-500">
+                <option value="">-- Selecione Artes --</option>
+                ${montarOptionsCategoria(profsArtes, atribArte)}
+              </select>
             </div>
-          </td>
-        </tr>`;
-      }).join('');
+
+            <!-- 3. Professor de Inglês -->
+            <div>
+              <label class="block font-bold text-emerald-900 mb-1">🌎 Professor de Inglês</label>
+              <select data-sala="${escapeHtml(sala)}" data-categoria="INGLES"
+                      class="sel-atrib-sala w-full border rounded-lg px-2.5 py-2 bg-white text-slate-800 font-medium outline-none focus:border-emerald-500">
+                <option value="">-- Selecione Inglês --</option>
+                ${montarOptionsCategoria(profsIngles, atribIngles)}
+              </select>
+            </div>
+
+            <!-- 4. Professor de Educação Física -->
+            <div>
+              <label class="block font-bold text-amber-900 mb-1">🏃 Professor de Edu. Física</label>
+              <select data-sala="${escapeHtml(sala)}" data-categoria="EDFIS"
+                      class="sel-atrib-sala w-full border rounded-lg px-2.5 py-2 bg-white text-slate-800 font-medium outline-none focus:border-amber-500">
+                <option value="">-- Selecione Edu. Física --</option>
+                ${montarOptionsCategoria(profsEdFis, atribEdFis)}
+              </select>
+            </div>
+          </div>
+        </div>`;
+      }).filter(Boolean);
+
+      if (badge) badge.textContent = `${cards.length} sala(s)`;
+      grid.innerHTML = cards.length
+        ? cards.join('')
+        : '<div class="col-span-full bg-white border rounded-2xl p-8 text-center text-xs text-slate-400">Nenhuma sala encontrada. Clique em <b>➕ Cadastrar Nova Sala</b> acima para adicionar.</div>';
     }
 
-    function estilizarLabelCheckboxEsp(labelEl) {
-      const inp = labelEl?.querySelector('input[type="checkbox"]');
-      if (!inp) return;
-      if (inp.checked) {
-        labelEl.className = 'cursor-pointer select-none inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition bg-purple-100 border-purple-400 text-purple-900';
-      } else {
-        labelEl.className = 'cursor-pointer select-none inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition bg-white border-slate-200 text-slate-700 hover:bg-slate-50';
-      }
+    function abrirModalNovaSalaCoord() {
+      document.getElementById('formNovaSalaCoord')?.reset();
+      document.getElementById('modalNovaSalaCoord')?.classList.add('active');
+      setTimeout(() => document.getElementById('inputNovaSalaNome')?.focus(), 80);
     }
 
-    function marcarTodasSalasEspecialista(profId, marcar) {
-      document.querySelectorAll(`.chk-especialista-sala[data-prof-id="${CSS.escape(profId)}"]`).forEach(chk => {
-        chk.checked = marcar;
-        estilizarLabelCheckboxEsp(chk.closest('label'));
-      });
+    async function confirmarNovaSalaCoordSubmit(e) {
+      e.preventDefault();
+      const nomeRaw = document.getElementById('inputNovaSalaNome')?.value || '';
+      const periodo = document.getElementById('inputNovaSalaPeriodo')?.value || '';
+      const salaNorm = normalizarTurma(nomeRaw);
+      if (!salaNorm) return;
+
+      const btn = document.getElementById('btnSalvarNovaSalaCoord');
+      btn.disabled = true;
+      btn.textContent = '⏳ Criando...';
+
+      salasExtrasCoord.add(salaNorm);
+      if (!db.turmas) db.turmas = {};
+      if (!db.turmas[salaNorm]) db.turmas[salaNorm] = [];
+
+      // Também registra na planilha (aba TURMAS, se existir) para persistir mesmo antes de atribuir
+      try {
+        await enviarParaGAS('cadastrarSalaCoord', { turma: salaNorm, periodo });
+      } catch (err) {}
+
+      btn.disabled = false;
+      btn.textContent = '✅ Criar Sala';
+      fecharModal('modalNovaSalaCoord');
+      renderizarCardsSalasAtribuicao();
+      mostrarToast(`✅ Sala "${salaNorm}" adicionada! Selecione os professores e clique em Salvar Atribuições.`, 'success');
     }
 
-    async function salvarAtribuicaoRegentesTabela() {
-      const selects = Array.from(document.querySelectorAll('.select-regente-turma'));
+    function removerSalaTemporariaCoord(sala) {
+      salasExtrasCoord.delete(sala);
+      renderizarCardsSalasAtribuicao();
+    }
+
+    async function salvarTodasAtribuicoesPorSala() {
+      const selects = Array.from(document.querySelectorAll('.sel-atrib-sala'));
       if (!selects.length) return;
 
       const todosProfs = obterListaCompletaProfessoresEscola();
       const mapaProfs = new Map(todosProfs.map(p => [String(p.id), p]));
 
+      const tipoPorCategoria = {
+        REGENTE: 'Regente',
+        ARTE: 'Arte',
+        INGLES: 'Inglês',
+        EDFIS: 'Educação Física'
+      };
+
       const registros = [];
       selects.forEach(sel => {
-        const turma = sel.dataset.turmaRegente;
         const profId = sel.value;
-        if (!turma || !profId) return;
+        const sala = sel.dataset.sala;
+        const cat = sel.dataset.categoria;
+        if (!profId || !sala) return;
+
         const prof = mapaProfs.get(String(profId));
         if (!prof) return;
 
         registros.push({
           ID_Professor: prof.id,
           Nome_Professor: prof.nome,
-          Tipo: 'Regente',
-          Turma: turma,
+          Tipo: tipoPorCategoria[cat] || prof.tipo || 'Regente',
+          Turma: sala,
           Vinculo: prof.vinculo,
           Etnia: prof.etnia,
           Telefone: prof.telefone,
@@ -4813,79 +4877,136 @@
         });
       });
 
-      const btn = document.getElementById('btnSalvarRegentesLote');
+      const btn = document.getElementById('btnSalvarTodasSalasCoord');
       btn.disabled = true;
-      btn.textContent = '⏳ Salvando regentes...';
+      btn.textContent = '⏳ Salvando na planilha...';
 
       try {
-        const res = await enviarParaGAS('salvarTabelaAtribuicoes', {
-          grupo: 'REGENTES',
-          registros
-        });
-
+        const res = await enviarParaGAS('salvarAtribuicoesCompletasSalas', { registros });
         if (res && res.success) {
           await carregarDadosPlanilha();
           carregarProfessoresAtribuicao();
           if (typeof renderVisaoGeralTurmas === 'function') renderVisaoGeralTurmas();
-          mostrarToast(`✅ ${registros.length} turma(s) de regentes salva(s) na aba ATRIBUICOES!`, 'success');
+          mostrarToast(`✅ ${registros.length} atribuição(ões) salva(s) na aba ATRIBUICOES!`, 'success');
         } else {
-          mostrarToast('❌ ' + (res?.error || 'Erro ao salvar regentes.'), 'error');
+          mostrarToast('❌ ' + (res?.error || 'Erro ao salvar atribuições na planilha.'), 'error');
         }
       } catch (err) {
         mostrarToast('❌ Erro: ' + err.message, 'error');
       } finally {
         btn.disabled = false;
-        btn.textContent = '💾 Salvar Regentes na Planilha';
+        btn.textContent = '💾 Salvar Atribuições na Planilha';
       }
     }
 
-    async function salvarAtribuicaoEspecialistasTabela() {
-      const checks = Array.from(document.querySelectorAll('.chk-especialista-sala:checked'));
+    // ---- GESTÃO DE PROFESSORES NA COORDENAÇÃO (CADASTRAR & EXCLUIR) ----
+    function renderizarListaProfessoresCoord() {
+      const tbody = document.getElementById('coordTabelaProfessoresBody');
+      const badge = document.getElementById('coordTotalProfsBadge');
+      if (!tbody) return;
+
       const todosProfs = obterListaCompletaProfessoresEscola();
-      const mapaProfs = new Map(todosProfs.map(p => [String(p.id), p]));
+      const atribuicoes = obterAtribuicoesAtuaisPlanilha();
+      const q = (document.getElementById('coordFiltroListaProfs')?.value || '').toLowerCase().trim();
 
-      const registros = [];
-      checks.forEach(chk => {
-        const profId = chk.dataset.profId;
-        const turma = chk.dataset.turma;
-        const prof = mapaProfs.get(String(profId));
-        if (!prof || !turma) return;
+      const filtrados = todosProfs.filter(p =>
+        !q ||
+        p.nome.toLowerCase().includes(q) ||
+        p.tipo.toLowerCase().includes(q) ||
+        p.vinculo.toLowerCase().includes(q)
+      );
 
-        registros.push({
-          ID_Professor: prof.id,
-          Nome_Professor: prof.nome,
-          Tipo: prof.tipo || 'Especialista',
-          Turma: turma,
-          Vinculo: prof.vinculo,
-          Etnia: prof.etnia,
-          Telefone: prof.telefone,
-          Email: prof.email
-        });
-      });
+      if (badge) badge.textContent = `${todosProfs.length} professor(es)`;
 
-      const btn = document.getElementById('btnSalvarEspecialistasLote');
+      if (!filtrados.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-slate-400">Nenhum professor encontrado.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtrados.map(p => {
+        const salas = atribuicoes
+          .filter(a => (p.id && String(a.idProf) === String(p.id)) || normalizarNome(a.nomeProf) === normalizarNome(p.nome))
+          .map(a => a.turma);
+        const salasUnicas = [...new Set(salas)];
+
+        const ehEfetivo = /efetiv/i.test(p.vinculo);
+        const badgeVinculo = p.vinculo
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${ehEfetivo ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${escapeHtml(p.vinculo)}</span>`
+          : '<span class="text-slate-400">-</span>';
+
+        return `<tr class="hover:bg-slate-50">
+          <td class="px-3 py-2.5 font-bold text-slate-800">${escapeHtml(p.nome)}</td>
+          <td class="px-3 py-2.5 font-semibold text-slate-700">${formatarLabelCategoriaCoord(p.categoria)}</td>
+          <td class="px-3 py-2.5">${badgeVinculo}</td>
+          <td class="px-3 py-2.5 text-slate-600">${salasUnicas.length ? escapeHtml(salasUnicas.join(', ')) : '<span class="text-slate-400 italic">Nenhuma sala</span>'}</td>
+          <td class="px-3 py-2.5 text-right">
+            <button type="button" onclick="excluirProfessorCoord('${escapeHtml(p.id)}', '${p.nome.replace(/'/g, "\\'")}')"
+                    class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 font-semibold transition">
+              🗑️ Excluir
+            </button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function cadastrarProfessorCoordSubmit(e) {
+      e.preventDefault();
+      const nome = (document.getElementById('coordNovoProfNome')?.value || '').trim().toUpperCase();
+      const tipo = document.getElementById('coordNovoProfTipo')?.value || 'Regente';
+      const vinculo = document.getElementById('coordNovoProfVinculo')?.value || 'Efetivo';
+      const telefone = (document.getElementById('coordNovoProfTelefone')?.value || '').trim();
+
+      if (!nome) return;
+
+      const btn = document.getElementById('btnCoordSalvarNovoProf');
       btn.disabled = true;
-      btn.textContent = '⏳ Salvando especialistas...';
+      btn.textContent = '⏳ Cadastrando...';
 
       try {
-        const res = await enviarParaGAS('salvarTabelaAtribuicoes', {
-          grupo: 'ESPECIALISTAS',
-          registros
+        const res = await enviarParaGAS('cadastrarProfessorCoord', {
+          nome,
+          tipo,
+          vinculo,
+          telefone
+        });
+
+        if (res && res.success) {
+          document.getElementById('formCoordCadastrarProfessor')?.reset();
+          await carregarDadosPlanilha();
+          carregarProfessoresAtribuicao();
+          mostrarToast(`✅ Professor(a) ${nome} cadastrado(a) como ${vinculo} (${tipo})!`, 'success');
+        } else {
+          mostrarToast('❌ ' + (res?.error || 'Erro ao cadastrar professor.'), 'error');
+        }
+      } catch (err) {
+        mostrarToast('❌ Erro: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '➕ Cadastrar Professor';
+      }
+    }
+
+    async function excluirProfessorCoord(profId, profNome) {
+      if (!confirm(`Deseja realmente excluir o(a) professor(a) "${profNome}" da planilha?\n\nIsso também removerá as atribuições de sala dele(a).`)) {
+        return;
+      }
+
+      try {
+        const res = await enviarParaGAS('excluirProfessorCoord', {
+          id: profId,
+          nome: profNome
         });
 
         if (res && res.success) {
           await carregarDadosPlanilha();
           carregarProfessoresAtribuicao();
           if (typeof renderVisaoGeralTurmas === 'function') renderVisaoGeralTurmas();
-          mostrarToast(`✅ ${registros.length} atribuição(ões) de especialistas salva(s) na aba ATRIBUICOES!`, 'success');
+          mostrarToast(`🗑️ Professor(a) ${profNome} removido(a) com sucesso.`, 'info');
         } else {
-          mostrarToast('❌ ' + (res?.error || 'Erro ao salvar especialistas.'), 'error');
+          mostrarToast('❌ ' + (res?.error || 'Erro ao excluir professor.'), 'error');
         }
       } catch (err) {
         mostrarToast('❌ Erro: ' + err.message, 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '💾 Salvar Especialistas na Planilha';
       }
     }
 
