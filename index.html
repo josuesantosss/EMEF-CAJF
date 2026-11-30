@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="app-version" content="v3.0">
+  <meta name="app-version" content="v3.1">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
@@ -3833,14 +3833,19 @@
     let _bloqueioLoopTurma = false;
 
     function renderMinhasTurmas() {
-      const container = document.getElementById('minhasTurmas')
-        || document.getElementById('minhasTurmasLista')
-        || document.getElementById('listaTurmasProfessor');
-      if (!container) return;
+      const areaProf = document.getElementById('professorArea');
+      if (!areaProf) return;
 
-      const turmas = currentUser.turmas || [];
+      // Aceita turmas como string ("3º ANO A") ou objeto ({ turma/nome })
+      const turmas = [...new Set(
+        (currentUser.turmas || [])
+          .map(t => typeof t === 'string' ? t.trim() : String(t?.turma || t?.nome || t?.Turma || t?.Nome || '').trim())
+          .filter(Boolean)
+      )];
+
       if (!turmas.length) {
-        container.innerHTML = '<p class="text-xs text-slate-400">Nenhuma turma atribuída.</p>';
+        const selAntigo = document.getElementById('selectMinhaTurma');
+        if (selAntigo) selAntigo.innerHTML = '<option value="">Nenhuma turma atribuída</option>';
         return;
       }
 
@@ -3849,11 +3854,7 @@
       }
 
       const assinaturaTurmas = turmas.join('|');
-      const selectExistente = document.getElementById('selectMinhaTurma');
-      if (selectExistente && selectExistente.dataset.turmas === assinaturaTurmas) {
-        selectExistente.value = turmaSelecionada;
-        return;
-      }
+      const usuarioAtual = currentUser.nome || '';
 
       const opcoes = turmas.map(t => {
         const alunosTurma = (db.turmas?.[normalizarTurma(t)] || []).length;
@@ -3861,18 +3862,79 @@
         return `<option value="${escapeHtml(t)}" ${selected}>${escapeHtml(t)}${alunosTurma ? ` (${alunosTurma} alunos)` : ''}</option>`;
       }).join('');
 
-      container.className = 'w-full';
-      container.innerHTML = `
-        <div class="flex flex-col sm:flex-row sm:items-center gap-2">
-          <label for="selectMinhaTurma" class="text-xs font-semibold text-slate-600 whitespace-nowrap">Selecione a Turma:</label>
-          <select id="selectMinhaTurma" data-turmas="${escapeHtml(assinaturaTurmas)}" onchange="aoTrocarTurmaDropdown(this.value)"
-                  class="w-full sm:max-w-sm border-2 border-slate-200 focus:border-[#7c2d45] rounded-lg px-3 py-2 text-sm font-semibold text-slate-800 bg-white outline-none transition">
-            ${opcoes}
-          </select>
-        </div>
-      `;
+      // Se o dropdown já foi criado, apenas atualiza as opções/valor sem duplicar
+      let selectEl = document.getElementById('selectMinhaTurma');
+      if (selectEl) {
+        const mudou = selectEl.dataset.turmas !== assinaturaTurmas || selectEl.dataset.usuario !== usuarioAtual;
+        if (mudou) {
+          selectEl.innerHTML = opcoes;
+          selectEl.dataset.turmas = assinaturaTurmas;
+          selectEl.dataset.usuario = usuarioAtual;
+        }
+        selectEl.value = turmaSelecionada;
+        if (mudou && !_bloqueioLoopTurma && typeof selecionarTurma === 'function') {
+          _bloqueioLoopTurma = true;
+          try { selecionarTurma(turmaSelecionada); }
+          finally { _bloqueioLoopTurma = false; }
+        }
+        return;
+      }
 
-      if (!_bloqueioLoopTurma && typeof selecionarTurma === 'function') {
+      // Cria o dropdown estilizado
+      selectEl = document.createElement('select');
+      selectEl.id = 'selectMinhaTurma';
+      selectEl.dataset.turmas = assinaturaTurmas;
+      selectEl.dataset.usuario = usuarioAtual;
+      selectEl.className = 'ml-2 border-2 border-slate-200 focus:border-[#7c2d45] rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-800 bg-white outline-none transition inline-block align-middle';
+      selectEl.innerHTML = opcoes;
+      selectEl.onchange = () => aoTrocarTurmaDropdown(selectEl.value);
+
+      // 1) Procura o elemento com "Turma selecionada:" dentro de #professorArea
+      let inserido = false;
+      const candidatos = Array.from(areaProf.querySelectorAll('p, div, span, h2, h3, h4, label'));
+      const alvoTexto = candidatos.reverse().find(el => {
+        const txt = (el.textContent || '').trim();
+        return /turma selecionada\s*:/i.test(txt) && txt.length < 80;
+      });
+
+      if (alvoTexto) {
+        // Oculta o <span> interno que exibia "-" para que selecionarTurma() não destrua o <select>
+        const spanHifen = alvoTexto.querySelector('span, strong, b');
+        if (spanHifen && !/turma selecionada/i.test(spanHifen.textContent || '')) {
+          spanHifen.classList.add('hidden');
+          spanHifen.insertAdjacentElement('afterend', selectEl);
+        } else {
+          // Remove o "-" solto no texto (ex: "Turma selecionada: -")
+          Array.from(alvoTexto.childNodes).forEach(node => {
+            if (node.nodeType === Node.TEXT_NODE) {
+              node.textContent = node.textContent.replace(/(turma selecionada\s*:)\s*-+/i, '$1 ');
+            }
+          });
+          alvoTexto.appendChild(selectEl);
+        }
+        inserido = true;
+      }
+
+      // 2) Oculta os botões antigos de "Minhas Turmas" (ou usa como fallback se não achou "Turma selecionada:")
+      const containerBotoes = document.getElementById('minhasTurmas')
+        || document.getElementById('minhasTurmasLista')
+        || document.getElementById('listaTurmasProfessor')
+        || document.getElementById('turmasGrid')
+        || areaProf.querySelector('.turmas-grid');
+
+      if (containerBotoes) {
+        if (inserido) {
+          containerBotoes.classList.add('hidden');
+        } else {
+          containerBotoes.className = 'w-full flex flex-wrap items-center gap-2';
+          containerBotoes.innerHTML = '<label for="selectMinhaTurma" class="text-xs font-semibold text-slate-600">Turma selecionada:</label>';
+          containerBotoes.appendChild(selectEl);
+          inserido = true;
+        }
+      }
+
+      // Carrega os dados da primeira turma automaticamente
+      if (inserido && !_bloqueioLoopTurma && typeof selecionarTurma === 'function') {
         _bloqueioLoopTurma = true;
         try { selecionarTurma(turmaSelecionada); }
         finally { _bloqueioLoopTurma = false; }
@@ -3883,7 +3945,12 @@
       if (_bloqueioLoopTurma) return;
       _bloqueioLoopTurma = true;
       try {
-        if (typeof selecionarTurma === 'function') selecionarTurma(turma);
+        turmaSelecionada = turma;
+        if (typeof selecionarTurma === 'function') {
+          selecionarTurma(turma);
+        } else {
+          toggleSection(activeSection, null);
+        }
       } finally {
         _bloqueioLoopTurma = false;
       }
