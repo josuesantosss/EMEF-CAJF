@@ -2072,6 +2072,14 @@
       bd.classList.toggle('hidden', !abrir);
     }
 
+    function executarSeguro(fn) {
+      try {
+        if (typeof fn === 'function') fn();
+      } catch (err) {
+        console.warn('Aviso ao renderizar subseção:', err);
+      }
+    }
+
     function navegar(sec, sub = null) {
       toggleSidebarMobile(false);
       ['secretariaArea', 'professorArea', 'coordenadorArea', 'direcaoArea', 'arquivosArea', 'agendaArea'].forEach(id => {
@@ -2092,23 +2100,30 @@
       salvarSessao(sec, subEfetiva);
 
       if (sec === 'secretaria') {
-        inicializarDadosSecretaria();
-        toggleSecretaria(subEfetiva, null);
+        executarSeguro(() => inicializarDadosSecretaria());
+        executarSeguro(() => toggleSecretaria(subEfetiva, null));
       } else if (sec === 'professor') {
-        carregarDisciplinasProfessor();
-        renderMinhasTurmas();
-        toggleSection(subEfetiva, null);
+        executarSeguro(() => carregarDisciplinasProfessor());
+        executarSeguro(() => renderMinhasTurmas());
+        executarSeguro(() => toggleSection(subEfetiva, null));
       } else if (sec === 'coordenacao') {
-        carregarProfessoresAtribuicao(); carregarTurmasSelect(); carregarSolicitacaoTurmas();
-        carregarDeclaracaoTurmas(); renderVisaoGeralTurmas(); renderSolicitacoes();
-        carregarFiltrosRelatorios(); atualizarNotificacoes();
-        toggleCoordenacao(subEfetiva, null);
+        executarSeguro(() => carregarProfessoresAtribuicao());
+        executarSeguro(() => { if (typeof carregarTurmasSelect === 'function') carregarTurmasSelect(); });
+        executarSeguro(() => { if (typeof carregarSolicitacaoTurmas === 'function') carregarSolicitacaoTurmas(); });
+        executarSeguro(() => { if (typeof carregarDeclaracaoTurmas === 'function') carregarDeclaracaoTurmas(); });
+        executarSeguro(() => { if (typeof renderVisaoGeralTurmas === 'function') renderVisaoGeralTurmas(); });
+        executarSeguro(() => { if (typeof renderSolicitacoes === 'function') renderSolicitacoes(); });
+        executarSeguro(() => { if (typeof carregarFiltrosRelatorios === 'function') carregarFiltrosRelatorios(); });
+        executarSeguro(() => atualizarNotificacoes());
+        executarSeguro(() => toggleCoordenacao(subEfetiva, null));
       } else if (sec === 'direcao') {
-        renderStatsGerenciais(); carregarTurmasDirecao();
+        executarSeguro(() => { if (typeof renderStatsGerenciais === 'function') renderStatsGerenciais(); });
+        executarSeguro(() => { if (typeof carregarTurmasDirecao === 'function') carregarTurmasDirecao(); });
       } else if (sec === 'arquivos') {
-        popularDestinatariosArquivos(); carregarArquivosEquipe();
+        executarSeguro(() => popularDestinatariosArquivos());
+        executarSeguro(() => carregarArquivosEquipe());
       } else if (sec === 'agenda') {
-        abrirSecaoAgenda();
+        executarSeguro(() => abrirSecaoAgenda());
       }
     }
 
@@ -2117,31 +2132,39 @@
       document.getElementById(`section-${section}`)?.classList.remove('hidden');
       activeSection = section;
       if (!turmaSelecionada) return;
-      if (section === 'presencas') carregarPresenca();
-      if (section === 'conteudos') carregarConteudos();
-      if (section === 'observacoes') carregarObservacoes();
-      if (section === 'relatorios') carregarRelatorios();
-      if (section === 'notas') carregarTabelaNotas();
+      if (section === 'presencas') executarSeguro(() => carregarPresenca());
+      if (section === 'conteudos') executarSeguro(() => carregarConteudos());
+      if (section === 'observacoes') executarSeguro(() => carregarObservacoes());
+      if (section === 'relatorios') executarSeguro(() => carregarRelatorios());
+      if (section === 'notas') executarSeguro(() => carregarTabelaNotas());
     }
 
     function toggleCoordenacao(section, event) {
       document.querySelectorAll('#coordenadorArea .section-container').forEach(el => el.classList.add('hidden'));
       document.getElementById(`coordenacao-${section}`)?.classList.remove('hidden');
       activeCoordenacao = section;
-      if (section === 'receber') { renderRelatoriosRecebidos(); atualizarNotificacoes(); }
-      if (section === 'declaracao') carregarDeclaracaoTurmas();
+      if (section === 'atribuicao') executarSeguro(() => carregarProfessoresAtribuicao());
+      if (section === 'receber') {
+        executarSeguro(() => renderRelatoriosRecebidos());
+        executarSeguro(() => atualizarNotificacoes());
+      }
+      if (section === 'declaracao') executarSeguro(() => { if (typeof carregarDeclaracaoTurmas === 'function') carregarDeclaracaoTurmas(); });
     }
 
     function toggleSecretaria(section, event) {
       document.querySelectorAll('#secretariaArea .section-container').forEach(el => el.classList.add('hidden'));
       document.getElementById(`secretaria-${section}`)?.classList.remove('hidden');
-      if (section === 'dashboard') atualizarDashboardSecretaria();
-      if (section === 'alunos') carregarAlunosSecretaria();
-      if (section === 'matriculas') carregarMatriculasSecretaria();
-      if (section === 'professores') carregarProfessoresSecretaria();
-      if (section === 'frequencia') carregarFrequenciaSelectsSecretaria();
-      if (section === 'atestados') { carregarAtestadosSelects(); carregarAtestados(); carregarHistoricoAtestados(); }
-      if (section === 'configuracoes') atualizarDadosSistemaSecretaria();
+      if (section === 'dashboard') executarSeguro(() => atualizarDashboardSecretaria());
+      if (section === 'alunos') executarSeguro(() => carregarAlunosSecretaria());
+      if (section === 'matriculas') executarSeguro(() => carregarMatriculasSecretaria());
+      if (section === 'professores') executarSeguro(() => carregarProfessoresSecretaria());
+      if (section === 'frequencia') executarSeguro(() => carregarFrequenciaSelectsSecretaria());
+      if (section === 'atestados') {
+        executarSeguro(() => carregarAtestadosSelects());
+        executarSeguro(() => carregarAtestados());
+        executarSeguro(() => carregarHistoricoAtestados());
+      }
+      if (section === 'configuracoes') executarSeguro(() => atualizarDadosSistemaSecretaria());
     }
 
     function aplicarLoginUsuario(cargo, nome, secaoPreferida = '', subPreferida = '', silencioso = false, metaUsuario = {}) {
@@ -2179,9 +2202,13 @@
       const titulo = (cargoNorm.startsWith('professor') && currentUser.disciplina)
         ? `${config.titulo} - ${DISCIPLINAS[currentUser.disciplina]}`
         : config.titulo;
-      document.getElementById('dashboardTitle').textContent = titulo;
-      document.getElementById('sidebarPerfilBadge').textContent = config.titulo;
-      document.getElementById('userDisplay').textContent = `${currentUser.nome} • ${config.titulo}`;
+
+      const dashEl = document.getElementById('dashboardTitle');
+      const badgeEl = document.getElementById('sidebarPerfilBadge');
+      const dispEl = document.getElementById('userDisplay');
+      if (dashEl) dashEl.textContent = titulo;
+      if (badgeEl) badgeEl.textContent = config.titulo;
+      if (dispEl) dispEl.textContent = `${currentUser.nome} • ${config.titulo}`;
 
       document.querySelectorAll('#sidebarNav .nav-item').forEach(btn => {
         const roles = (btn.dataset.roles || '').split(',');
@@ -2203,13 +2230,13 @@
       navegar(podeUsarPref ? secaoPreferida : secaoPadrao, podeUsarPref ? subPreferida : null);
 
       const finalizarAberturaPainel = () => {
-        document.getElementById('loginContainer').classList.add('hidden');
-        document.getElementById('appShell').classList.remove('hidden');
+        document.getElementById('loginContainer')?.classList.add('hidden');
+        document.getElementById('appShell')?.classList.remove('hidden');
 
-        chatInit(currentUser.nome, cargoNorm);
-        carregarArquivosEquipe();
-        if (typeof atualizarAgendaDoServidor === 'function') atualizarAgendaDoServidor(false);
-        renderNotificacoesPainel();
+        executarSeguro(() => chatInit(currentUser.nome, cargoNorm));
+        executarSeguro(() => carregarArquivosEquipe());
+        executarSeguro(() => { if (typeof atualizarAgendaDoServidor === 'function') atualizarAgendaDoServidor(false); });
+        executarSeguro(() => renderNotificacoesPainel());
 
         if (!silencioso && metaUsuario?.trocarSenha) {
           setTimeout(() => abrirModalAlterarSenha(true), 400);
@@ -2271,9 +2298,9 @@
       chatLogout();
       toggleSidebarMobile(false);
       document.getElementById('welcomeSplashOverlay')?.classList.add('hidden');
-      document.getElementById('appShell').classList.add('hidden');
-      document.getElementById('loginContainer').classList.remove('hidden');
-      document.getElementById('loginForm').reset();
+      document.getElementById('appShell')?.classList.add('hidden');
+      document.getElementById('loginContainer')?.classList.remove('hidden');
+      document.getElementById('loginForm')?.reset();
       document.getElementById('loginErroBox')?.classList.add('hidden');
       turmaSelecionada = null;
       currentUser = { usuario: '', cargo: '', nome: '', turmas: [], professorData: null, disciplina: null };
@@ -4467,6 +4494,18 @@
       return Array.from(setTurmas).sort((a, b) => a.localeCompare(b, 'pt-BR'));
     }
 
+    function carregarTurmasSelect() {
+      const selAntigo = document.getElementById('atribuicaoTurma');
+      if (!selAntigo) return;
+      const turmas = obterTodasTurmasEscolaOrdenadas();
+      selAntigo.innerHTML = '<option value="">Selecione a Turma</option>' +
+        turmas.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+    }
+
+    function renderAtribuicoesList() {
+      renderizarQuadroAtribuicoesGeral();
+    }
+
     function carregarProfessoresAtribuicao() {
       const sel = document.getElementById('atribSelectProfessor');
       const dataInp = document.getElementById('atribDataInput');
@@ -4558,7 +4597,6 @@
         const marcada = atribTurmasMarcadasSet.has(turma);
         const qtdAlunos = (db.turmas?.[turma] || []).length;
 
-        // Verifica se outro professor do mesmo tipo/disciplina já está nessa sala
         const outrosNaSala = (escolaData.professores || []).filter(outro => {
           if (String(outro.id) === String(prof.id)) return false;
           if ((outro.status || 'ATIVO').toUpperCase() !== 'ATIVO') return false;
@@ -4652,7 +4690,7 @@
         if (res && res.success) {
           await carregarDadosPlanilha();
           carregarProfessoresAtribuicao();
-          renderVisaoGeralTurmas();
+          if (typeof renderVisaoGeralTurmas === 'function') renderVisaoGeralTurmas();
           mostrarToast(`✅ Atribuições de ${prof.nome} atualizadas na planilha (${turmasSelecionadas.length} sala(s))!`, 'success');
         } else {
           mostrarToast('❌ ' + (res?.error || 'Erro ao salvar atribuições na planilha.'), 'error');
