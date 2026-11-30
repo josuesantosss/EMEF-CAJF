@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="app-version" content="v2.9">
+  <meta name="app-version" content="v2.10">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
@@ -208,7 +208,7 @@
           <img src="logo.png" alt="Logo EMEF Cel. Aureliano Junqueira Franco" class="w-full h-full object-contain">
         </div>
         <div class="overflow-hidden flex-1">
-          <h1 class="font-bold text-sm leading-tight truncate">EMEB Aureliano</h1>
+          <h1 class="font-bold text-sm leading-tight truncate">EMEF Aureliano</h1>
           <span id="sidebarPerfilBadge" class="text-[11px] text-[#7c2d45] font-semibold uppercase block truncate">Fundamental I</span>
         </div>
         <button onclick="toggleSidebarMobile(false)" aria-label="Fechar menu" class="lg:hidden text-slate-400 hover:text-slate-700 p-1 text-lg leading-none">
@@ -243,15 +243,15 @@
           <i class="fa-solid fa-gear w-5 text-center"></i> Configurações
         </button>
 
-        <!-- PROFESSOR -->
-        <button onclick="navegar('professor','notas')" id="nav-professor-notas" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
-          <i class="fa-solid fa-star-half-stroke w-5 text-center"></i> Notas
-        </button>
+        <!-- PROFESSOR (NOVA SEQUÊNCIA) -->
         <button onclick="navegar('professor','presencas')" id="nav-professor-presencas" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
           <i class="fa-solid fa-user-check w-5 text-center"></i> Presenças
         </button>
         <button onclick="navegar('professor','conteudos')" id="nav-professor-conteudos" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
           <i class="fa-solid fa-book w-5 text-center"></i> Conteúdos
+        </button>
+        <button onclick="navegar('professor','notas')" id="nav-professor-notas" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
+          <i class="fa-solid fa-star-half-stroke w-5 text-center"></i> Notas
         </button>
         <button onclick="navegar('professor','observacoes')" id="nav-professor-observacoes" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
           <i class="fa-solid fa-pen-to-square w-5 text-center"></i> Observações
@@ -1563,7 +1563,7 @@
 
     let currentUser = { cargo: '', nome: '', turmas: [], professorData: null, disciplina: null };
     let turmaSelecionada = null;
-    let activeSection = 'notas', activeCoordenacao = 'visao';
+    let activeSection = 'presencas', activeCoordenacao = 'visao';
 
     function salvarSessao(ultimaSecao = null, ultimaSub = null) {
       if (!currentUser.cargo || !currentUser.nome) return;
@@ -1603,7 +1603,7 @@
         document.getElementById(id)?.classList.add('hidden');
       });
 
-      const subEfetiva = sub || (sec === 'secretaria' ? 'dashboard' : sec === 'professor' ? 'notas' : sec === 'coordenacao' ? 'visao' : '');
+      const subEfetiva = sub || (sec === 'secretaria' ? 'dashboard' : sec === 'professor' ? 'presencas' : sec === 'coordenacao' ? 'visao' : '');
       document.querySelectorAll('#sidebarNav .nav-item').forEach(b => b.classList.remove('active'));
       const navId = subEfetiva ? `nav-${sec}-${subEfetiva}` : `nav-${sec}`;
       document.getElementById(navId)?.classList.add('active');
@@ -2637,12 +2637,18 @@
     function popularDestinatariosArquivos() {
       const sel = document.getElementById('arquivoDestinatarios');
       if (!sel) return;
+
+      const podeVerGruposRestritos = ['coordenacao', 'secretaria', 'vice-direcao', 'direcao'].includes(currentUser.cargo);
+      const opcoesGruposRestritos = podeVerGruposRestritos
+        ? '<option value="__TODOS_PROFESSORES__">👨‍🏫 TODOS OS PROFESSORES</option>' +
+          '<option value="__APENAS_REGENTES__">📘 APENAS PROFESSORES REGENTES</option>' +
+          '<option value="__APENAS_ESPECIALISTAS__">🎨 APENAS PROFESSORES ESPECIALISTAS</option>' +
+          '<option value="__APENAS_GESTAO__">👔 APENAS GESTÃO</option>'
+        : '';
+
       sel.innerHTML =
         '<option value="__TODOS__">👥 Toda a Equipe Escolar</option>' +
-        '<option value="__TODOS_PROFESSORES__">👨‍🏫 TODOS OS PROFESSORES</option>' +
-        '<option value="__APENAS_REGENTES__">📘 APENAS PROFESSORES REGENTES</option>' +
-        '<option value="__APENAS_ESPECIALISTAS__">🎨 APENAS PROFESSORES ESPECIALISTAS</option>' +
-        '<option value="__APENAS_GESTAO__">👔 APENAS GESTÃO</option>' +
+        opcoesGruposRestritos +
         getListaEquipe().map(u => `<option value="${escapeHtml(u.nome)}">${escapeHtml(u.nome)} (${escapeHtml(u.cargo)})</option>`).join('');
       atualizarResumoDestinatariosArquivos();
     }
@@ -3120,7 +3126,66 @@
       list.innerHTML = html || '<div class="p-6 text-center text-xs text-slate-400">Nenhuma notificação pendente.</div>';
     }
     
-// ==================== [BLOCO 30] MODAIS, BOOT INICIAL & POLLING ====================
+// ==================== [BLOCO 30] DROPDOWN TURMAS, MODAIS, BOOT INICIAL & POLLING ====================
+    let _bloqueioLoopTurma = false;
+
+    function renderMinhasTurmas() {
+      const container = document.getElementById('minhasTurmas')
+        || document.getElementById('minhasTurmasLista')
+        || document.getElementById('listaTurmasProfessor');
+      if (!container) return;
+
+      const turmas = currentUser.turmas || [];
+      if (!turmas.length) {
+        container.innerHTML = '<p class="text-xs text-slate-400">Nenhuma turma atribuída.</p>';
+        return;
+      }
+
+      if (!turmaSelecionada || !turmas.includes(turmaSelecionada)) {
+        turmaSelecionada = turmas[0];
+      }
+
+      const assinaturaTurmas = turmas.join('|');
+      const selectExistente = document.getElementById('selectMinhaTurma');
+      if (selectExistente && selectExistente.dataset.turmas === assinaturaTurmas) {
+        selectExistente.value = turmaSelecionada;
+        return;
+      }
+
+      const opcoes = turmas.map(t => {
+        const alunosTurma = (db.turmas?.[normalizarTurma(t)] || []).length;
+        const selected = t === turmaSelecionada ? 'selected' : '';
+        return `<option value="${escapeHtml(t)}" ${selected}>${escapeHtml(t)}${alunosTurma ? ` (${alunosTurma} alunos)` : ''}</option>`;
+      }).join('');
+
+      container.className = 'w-full';
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+          <label for="selectMinhaTurma" class="text-xs font-semibold text-slate-600 whitespace-nowrap">Selecione a Turma:</label>
+          <select id="selectMinhaTurma" data-turmas="${escapeHtml(assinaturaTurmas)}" onchange="aoTrocarTurmaDropdown(this.value)"
+                  class="w-full sm:max-w-sm border-2 border-slate-200 focus:border-[#7c2d45] rounded-lg px-3 py-2 text-sm font-semibold text-slate-800 bg-white outline-none transition">
+            ${opcoes}
+          </select>
+        </div>
+      `;
+
+      if (!_bloqueioLoopTurma && typeof selecionarTurma === 'function') {
+        _bloqueioLoopTurma = true;
+        try { selecionarTurma(turmaSelecionada); }
+        finally { _bloqueioLoopTurma = false; }
+      }
+    }
+
+    function aoTrocarTurmaDropdown(turma) {
+      if (_bloqueioLoopTurma) return;
+      _bloqueioLoopTurma = true;
+      try {
+        if (typeof selecionarTurma === 'function') selecionarTurma(turma);
+      } finally {
+        _bloqueioLoopTurma = false;
+      }
+    }
+
     function fecharModal(id) { document.getElementById(id)?.classList.remove('active'); }
 
     document.addEventListener('click', e => {
@@ -3128,7 +3193,6 @@
     });
 
     document.addEventListener('DOMContentLoaded', async () => {
-      // Lê a versão definida no <head> (<meta name="app-version" content="...">) e exibe no rodapé fixo
       const metaVersao = document.querySelector('meta[name="app-version"]');
       const versaoEl = document.getElementById('appVersionText');
       if (versaoEl) versaoEl.textContent = metaVersao ? metaVersao.content : 'v1.0';
@@ -3142,10 +3206,10 @@
       carregarRelatoriosVisualizados();
       await carregarDadosPlanilha();
 
-      // Restaura automaticamente o login salvo após recarregar a página
+      // Restaura automaticamente o login e a subseção salvos após recarregar a página
       const sessao = lerSessao();
       if (sessao) {
-        const ok = aplicarLoginUsuario(sessao.cargo, sessao.nome, sessao.ultimaSecao || '', true);
+        const ok = aplicarLoginUsuario(sessao.cargo, sessao.nome, sessao.ultimaSecao || '', sessao.ultimaSub || '', true);
         if (!ok) localStorage.removeItem(SESSION_KEY_EMEF);
       }
     });
