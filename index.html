@@ -2837,15 +2837,26 @@
       mostrarToast('✅ Configurações salvas!', 'success');
     }
 
-    // ==================== [BLOCO 24] PROFESSOR: TURMAS, DISCIPLINAS, NOTAS & PRESENÇAS ====================
+// ==================== [BLOCO 24] PROFESSOR: TURMAS, DISCIPLINAS, NOTAS & PRESENÇAS ====================
     function carregarDisciplinasProfessor() {
-      const sel = document.getElementById('disciplinaNota'), lbl = document.getElementById('disciplinaLabel');
-      if (currentUser.disciplina) {
+      const sel = document.getElementById('disciplinaNota')
+               || document.getElementById('disciplinaSelect')
+               || document.getElementById('selectDisciplinaNota');
+      const lbl = document.getElementById('disciplinaLabel');
+      if (!sel) return;
+
+      if (currentUser.disciplina && typeof DISCIPLINAS !== 'undefined' && DISCIPLINAS[currentUser.disciplina]) {
         sel.innerHTML = `<option value="${currentUser.disciplina}">${DISCIPLINAS[currentUser.disciplina]}</option>`;
-        sel.disabled = true; lbl.textContent = `Disciplina: ${DISCIPLINAS[currentUser.disciplina]}`;
+        sel.disabled = true;
+        if (lbl) lbl.textContent = `Disciplina: ${DISCIPLINAS[currentUser.disciplina]}`;
       } else {
-        sel.innerHTML = ['LP', 'MAT', 'CIE', 'HIST', 'GEO'].map(d => `<option value="${d}">${DISCIPLINAS[d]}</option>`).join('');
-        sel.disabled = false; lbl.textContent = 'Disciplina';
+        const listaBase = ['LP', 'MAT', 'CIE', 'HIST', 'GEO'];
+        sel.innerHTML = listaBase.map(d => {
+          const nomeDisc = (typeof DISCIPLINAS !== 'undefined' && DISCIPLINAS[d]) ? DISCIPLINAS[d] : d;
+          return `<option value="${d}">${nomeDisc}</option>`;
+        }).join('');
+        sel.disabled = false;
+        if (lbl) lbl.textContent = 'Disciplina';
       }
     }
 
