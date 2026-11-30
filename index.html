@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="app-version" content="v3.7">
+  <meta name="app-version" content="v3.8">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
@@ -150,7 +150,105 @@
   <div id="popupContainer"></div>
   <div id="toastContainer" class="fixed bottom-5 right-5 z-[11000] space-y-2"></div>
 
-<!-- ==================== [BLOCO 04] TELA DE LOGIN (AUTENTICAÇÃO SEGURA) ==================== -->
+<!-- ==================== [BLOCO 04] TELA DE LOGIN & BOAS-VINDAS ANIMADA ==================== -->
+  <style>
+    @keyframes welcomeOverlayFadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    @keyframes shieldPopIn {
+      0%   { opacity: 0; transform: scale(0.65) translateY(18px); }
+      70%  { opacity: 1; transform: scale(1.04) translateY(-2px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes shieldHaloPulse {
+      0%, 100% { transform: scale(1); opacity: 0.45; }
+      50%      { transform: scale(1.12); opacity: 0.85; }
+    }
+    @keyframes textRiseFade {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes welcomeProgressBar {
+      from { width: 0%; }
+      to   { width: 100%; }
+    }
+    .welcome-overlay-enter {
+      animation: welcomeOverlayFadeIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .welcome-overlay-exit {
+      opacity: 0;
+      transform: scale(1.02);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    .welcome-shield-anim {
+      animation: shieldPopIn 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+    }
+    .welcome-halo-anim {
+      animation: shieldHaloPulse 2.4s ease-in-out infinite;
+    }
+    .welcome-text-1 { animation: textRiseFade 0.6s ease-out 0.35s both; }
+    .welcome-text-2 { animation: textRiseFade 0.6s ease-out 0.50s both; }
+    .welcome-text-3 { animation: textRiseFade 0.6s ease-out 0.65s both; }
+    .welcome-text-4 { animation: textRiseFade 0.6s ease-out 0.80s both; }
+    .welcome-bar-fill { animation: welcomeProgressBar 2.5s cubic-bezier(0.4, 0, 0.2, 1) 0.35s forwards; }
+  </style>
+
+  <!-- TELA DE BOAS-VINDAS (ESCUDO + SAUDAÇÃO ANIMADA) -->
+  <div id="welcomeSplashOverlay" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-6 bg-gradient-to-br from-[#191728] via-[#2b223d] to-[#5e1f33] text-white overflow-hidden select-none">
+    <!-- Brilho decorativo de fundo -->
+    <div class="absolute inset-0 pointer-events-none overflow-hidden">
+      <div class="absolute -top-24 -left-24 w-80 h-80 rounded-full bg-indigo-500/20 blur-3xl"></div>
+      <div class="absolute -bottom-28 -right-24 w-96 h-96 rounded-full bg-rose-500/25 blur-3xl"></div>
+    </div>
+
+    <div class="relative z-10 max-w-lg w-full text-center flex flex-col items-center space-y-5">
+      <!-- Escudo Institucional com Logo -->
+      <div class="relative welcome-shield-anim">
+        <div class="welcome-halo-anim absolute -inset-3 rounded-[2rem] bg-gradient-to-tr from-amber-300/40 via-rose-400/40 to-indigo-400/40 blur-lg"></div>
+        <div class="relative w-32 h-36 sm:w-36 sm:h-40 mx-auto bg-gradient-to-b from-white via-slate-50 to-slate-100 rounded-t-[2rem] rounded-b-[4.5rem] border-4 border-amber-300/90 shadow-2xl flex flex-col items-center justify-center p-3">
+          <img src="logo.png" alt="Escudo EMEF Cel. Aureliano Junqueira Franco" class="w-20 h-20 sm:w-24 sm:h-24 object-contain drop-shadow-sm">
+          <span class="mt-1 text-[9px] font-extrabold tracking-widest uppercase text-[#7c2d45]">EMEF Aureliano</span>
+        </div>
+      </div>
+
+      <!-- Dizeres Institucionais -->
+      <div class="welcome-text-1 space-y-1">
+        <div class="inline-block px-3 py-0.5 rounded-full bg-white/10 border border-white/20 text-[11px] font-semibold tracking-wider uppercase text-amber-200">
+          Educação • Compromisso • Excelência
+        </div>
+        <h2 class="text-sm sm:text-base font-bold tracking-wide uppercase text-slate-200">
+          EMEF Cel. Aureliano Junqueira Franco
+        </h2>
+        <p class="text-xs text-slate-300/90 italic">
+          “Transformando o futuro através da educação e do trabalho em equipe.”
+        </p>
+      </div>
+
+      <!-- Saudação Personalizada -->
+      <div class="welcome-text-2 pt-1 space-y-1">
+        <p id="welcomeSaudacaoHorario" class="text-sm sm:text-base text-amber-200 font-semibold">
+          Seja bem-vindo(a),
+        </p>
+        <h1 id="welcomeNomeUsuario" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white drop-shadow">
+          USUÁRIO
+        </h1>
+        <p id="welcomeCargoUsuario" class="text-xs sm:text-sm font-medium text-rose-200">
+          Perfil Escolar
+        </p>
+      </div>
+
+      <!-- Barra de Carregamento Suave -->
+      <div class="welcome-text-3 w-full max-w-xs pt-2 space-y-1.5">
+        <div class="w-full h-1.5 bg-white/15 rounded-full overflow-hidden">
+          <div class="welcome-bar-fill h-full bg-gradient-to-r from-amber-300 via-rose-400 to-indigo-400 rounded-full" style="width:0%"></div>
+        </div>
+        <p class="welcome-text-4 text-[11px] text-slate-300">Preparando seu ambiente de trabalho...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- TELA DE LOGIN -->
   <div id="loginContainer" class="login-bg fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8">
       <div class="flex items-center gap-3 mb-6">
@@ -164,19 +262,19 @@
       </div>
 
       <div class="bg-indigo-50 border-l-4 border-indigo-500 p-3 rounded-lg text-xs text-indigo-900 mb-5">
-        <strong>🔐 Acesso Restrito à Equipe:</strong> Entre com seu <b>primeiro nome (sem acento)</b> e sua senha cadastrada.
+        <strong>🔐 Acesso Restrito à Equipe:</strong> Entre com seu <b>primeiro nome</b> (ou <b>primeiro.ultimo</b> em caso de homônimos, sem acento) e sua senha.
       </div>
 
       <div id="loginErroBox" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-lg p-3 mb-4 font-medium"></div>
 
       <form id="loginForm" class="space-y-4 text-sm">
         <div>
-          <label for="loginUsuario" class="block text-xs font-semibold text-slate-600 mb-1">Usuário (Primeiro Nome sem acento)</label>
+          <label for="loginUsuario" class="block text-xs font-semibold text-slate-600 mb-1">Usuário</label>
           <div class="relative">
             <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
               <i class="fa-solid fa-user"></i>
             </span>
-            <input type="text" id="loginUsuario" autocomplete="username" placeholder="Digite seu primeiro nome (ex: maria)" required
+            <input type="text" id="loginUsuario" autocomplete="username" placeholder="Ex: maria ou maria.silva" required
                    class="w-full border-2 border-slate-200 rounded-lg pl-9 pr-3 py-2.5 focus:border-indigo-500 outline-none lowercase">
           </div>
         </div>
@@ -1923,7 +2021,7 @@
       const dom = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
       return `${String(dom.getDate()).padStart(2, '0')}-${String(dom.getMonth() + 1).padStart(2, '0')}-${dom.getFullYear()}`;
     }
-// ==================== [BLOCO 21] CARGOS, LOGIN SEGURO, SESSÃO, LOGOUT & NAVEGAÇÃO SIDEBAR ====================
+// ==================== [BLOCO 21] CARGOS, LOGIN SEGURO, BOAS-VINDAS, SESSÃO & NAVEGAÇÃO ====================
     const cargoConfig = {
       'admin': { titulo: '🛡️ Administrador Master', cores: 'direcao' },
       'direcao': { titulo: '👔 Direção', cores: 'direcao' },
@@ -1950,6 +2048,41 @@
       const mostrar = inp.type === 'password';
       inp.type = mostrar ? 'text' : 'password';
       if (btn) btn.innerHTML = mostrar ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
+    }
+
+    function obterSaudacaoHorario() {
+      const hora = new Date().getHours();
+      if (hora < 12) return '🌅 Bom dia! Seja bem-vindo(a),';
+      if (hora < 18) return '☀️ Boa tarde! Seja bem-vindo(a),';
+      return '🌙 Boa noite! Seja bem-vindo(a),';
+    }
+
+    function exibirAnimacaoBoasVindas(nomePessoa, tituloCargo) {
+      return new Promise(resolve => {
+        const overlay = document.getElementById('welcomeSplashOverlay');
+        if (!overlay) return resolve();
+
+        const saudEl = document.getElementById('welcomeSaudacaoHorario');
+        const nomeEl = document.getElementById('welcomeNomeUsuario');
+        const cargoEl = document.getElementById('welcomeCargoUsuario');
+
+        if (saudEl) saudEl.textContent = obterSaudacaoHorario();
+        if (nomeEl) nomeEl.textContent = nomePessoa || 'EQUIPE EMEF';
+        if (cargoEl) cargoEl.textContent = tituloCargo || '';
+
+        overlay.classList.remove('hidden', 'welcome-overlay-exit');
+        overlay.classList.add('welcome-overlay-enter');
+
+        setTimeout(() => {
+          overlay.classList.remove('welcome-overlay-enter');
+          overlay.classList.add('welcome-overlay-exit');
+          setTimeout(() => {
+            overlay.classList.add('hidden');
+            overlay.classList.remove('welcome-overlay-exit');
+            resolve();
+          }, 450);
+        }, 2800);
+      });
     }
 
     function salvarSessao(ultimaSecao = null, ultimaSub = null) {
@@ -2089,9 +2222,6 @@
         }
       }
 
-      document.getElementById('loginContainer').classList.add('hidden');
-      document.getElementById('appShell').classList.remove('hidden');
-
       const titulo = (cargoNorm.startsWith('professor') && currentUser.disciplina)
         ? `${config.titulo} - ${DISCIPLINAS[currentUser.disciplina]}`
         : config.titulo;
@@ -2118,13 +2248,24 @@
 
       navegar(podeUsarPref ? secaoPreferida : secaoPadrao, podeUsarPref ? subPreferida : null);
 
-      chatInit(currentUser.nome, cargoNorm);
-      carregarArquivosEquipe();
-      if (typeof atualizarAgendaDoServidor === 'function') atualizarAgendaDoServidor(false);
-      renderNotificacoesPainel();
+      const finalizarAberturaPainel = () => {
+        document.getElementById('loginContainer').classList.add('hidden');
+        document.getElementById('appShell').classList.remove('hidden');
 
-      if (!silencioso && metaUsuario?.trocarSenha) {
-        setTimeout(() => abrirModalAlterarSenha(true), 400);
+        chatInit(currentUser.nome, cargoNorm);
+        carregarArquivosEquipe();
+        if (typeof atualizarAgendaDoServidor === 'function') atualizarAgendaDoServidor(false);
+        renderNotificacoesPainel();
+
+        if (!silencioso && metaUsuario?.trocarSenha) {
+          setTimeout(() => abrirModalAlterarSenha(true), 400);
+        }
+      };
+
+      if (!silencioso) {
+        exibirAnimacaoBoasVindas(currentUser.nome, titulo).then(finalizarAberturaPainel);
+      } else {
+        finalizarAberturaPainel();
       }
       return true;
     }
@@ -2175,6 +2316,7 @@
       localStorage.removeItem(SESSION_KEY_EMEF);
       chatLogout();
       toggleSidebarMobile(false);
+      document.getElementById('welcomeSplashOverlay')?.classList.add('hidden');
       document.getElementById('appShell').classList.add('hidden');
       document.getElementById('loginContainer').classList.remove('hidden');
       document.getElementById('loginForm').reset();
@@ -4087,26 +4229,48 @@
       return ['admin', 'direcao', 'vice-direcao', 'secretaria', 'coordenacao'].includes(currentUser.cargo);
     }
 
-    function gerarPrimeiroNomeSemAcento(textoNome) {
-      const limpo = String(textoNome || '')
+    function limparPalavraSemAcento(palavra) {
+      return String(palavra || '')
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
-        .trim();
-      return (limpo.split(/\s+/)[0] || '').replace(/[^a-z0-9]/g, '');
+        .replace(/[^a-z0-9]/g, '');
+    }
+
+    function gerarUsuarioPorNomeCompleto(nomeCompleto, listaExistentes = []) {
+      const partes = String(nomeCompleto || '').trim().split(/\s+/).filter(Boolean);
+      if (!partes.length) return '';
+
+      const primeiro = limparPalavraSemAcento(partes[0]);
+      if (!primeiro) return '';
+
+      const emUso = new Set(listaExistentes.map(u => String(u || '').toLowerCase().trim()));
+      if (!emUso.has(primeiro)) return primeiro;
+
+      const ultimo = partes.length > 1 ? limparPalavraSemAcento(partes[partes.length - 1]) : '';
+      const combinado = ultimo && ultimo !== primeiro ? `${primeiro}.${ultimo}` : primeiro;
+      if (!emUso.has(combinado)) return combinado;
+
+      let seq = 2;
+      while (emUso.has(`${combinado}${seq}`)) seq++;
+      return `${combinado}${seq}`;
     }
 
     function preencherUsuarioPrimeiroNome(nomeCompleto) {
-      // Só preenche automaticamente durante novo cadastro (não sobrescreve usuário em edição)
       if (document.getElementById('usrLoginId')?.value) return;
       const inpUser = document.getElementById('usrLoginUser');
       if (!inpUser) return;
-      inpUser.value = gerarPrimeiroNomeSemAcento(nomeCompleto);
+      const existentes = listaUsuariosLoginCache.map(u => u.usuario);
+      inpUser.value = gerarUsuarioPorNomeCompleto(nomeCompleto, existentes);
     }
 
     function sanitizarCampoUsuario(inp) {
       if (!inp) return;
-      inp.value = gerarPrimeiroNomeSemAcento(inp.value);
+      inp.value = String(inp.value || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9.]/g, '');
     }
 
     function abrirModalAlterarSenha(obrigatoria = false) {
@@ -4253,11 +4417,10 @@
       btn.disabled = true;
       btn.textContent = '⏳ Salvando...';
 
-      const usuarioLimpo = gerarPrimeiroNomeSemAcento(document.getElementById('usrLoginUser').value);
       const res = await enviarParaGAS('salvarUsuarioLogin', {
         cargoSolicitante: currentUser.cargo,
         id: document.getElementById('usrLoginId').value || '',
-        usuario: usuarioLimpo,
+        usuario: document.getElementById('usrLoginUser').value.trim().toLowerCase(),
         nome: document.getElementById('usrLoginNome').value.trim().toUpperCase(),
         cargo: document.getElementById('usrLoginCargo').value,
         senha: document.getElementById('usrLoginSenha').value
@@ -4268,7 +4431,7 @@
 
       if (res && res.success) {
         limparFormUsuarioLogin();
-        mostrarToast('✅ Usuário salvo com senha criptografada na aba LOGIN!', 'success');
+        mostrarToast(`✅ Usuário "${res.usuario || ''}" salvo na aba LOGIN!`, 'success');
         await carregarListaUsuariosLogin();
       } else {
         mostrarToast('❌ ' + (res?.error || 'Erro ao salvar usuário.'), 'error');
@@ -4312,7 +4475,7 @@
 
     async function importarProfessoresLogin() {
       if (!usuarioPodeGerenciarLogins()) return;
-      if (!confirm('Deseja criar automaticamente logins (usando o primeiro nome sem acento) para todos os professores ativos da aba PROFESSORES que ainda não possuem acesso?\n\nA senha provisória será: emef1234')) return;
+      if (!confirm('Deseja criar automaticamente logins para os professores ativos da aba PROFESSORES?\n\n• Primeiro nome sem acento (ou primeiro.ultimo se houver nome repetido)\n• Senha provisória: emef1234')) return;
 
       const btn = document.getElementById('btnImportarProfsLogin');
       btn.disabled = true;
