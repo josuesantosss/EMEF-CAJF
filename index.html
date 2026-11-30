@@ -150,7 +150,7 @@
   <div id="popupContainer"></div>
   <div id="toastContainer" class="fixed bottom-5 right-5 z-[11000] space-y-2"></div>
 
-<!-- ==================== [BLOCO 04] TELA DE LOGIN (EXCLUSIVA PARA EQUIPE ESCOLAR) ==================== -->
+<!-- ==================== [BLOCO 04] TELA DE LOGIN (AUTENTICAÇÃO SEGURA) ==================== -->
   <div id="loginContainer" class="login-bg fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8">
       <div class="flex items-center gap-3 mb-6">
@@ -158,37 +158,46 @@
           <img src="logo.png" alt="Logo EMEF Cel. Aureliano Junqueira Franco" class="w-full h-full object-contain">
         </div>
         <div>
-          <h1 class="text-lg font-bold text-slate-800 leading-tight">EMEF Cel. Aureliano Junqueira Franco</h1>
+          <h1 class="text-lg font-bold text-slate-800 leading-tight">EMEF Cel. Aureliano</h1>
           <p class="text-xs text-slate-500">Gestão Escolar — Fundamental I</p>
         </div>
       </div>
 
       <div class="bg-indigo-50 border-l-4 border-indigo-500 p-3 rounded-lg text-xs text-indigo-900 mb-5">
-        <strong>📌 Acesso Restrito à Equipe:</strong> Professores devem usar o nome conforme cadastrado na planilha (ex: Maria Helena). Alunos não possuem acesso.
+        <strong>🔐 Acesso Restrito à Equipe:</strong> Informe seu usuário e senha cadastrados pela administração escolar.
       </div>
+
+      <div id="loginErroBox" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-lg p-3 mb-4 font-medium"></div>
 
       <form id="loginForm" class="space-y-4 text-sm">
         <div>
-          <label for="cargo" class="block text-xs font-semibold text-slate-600 mb-1">Selecione seu Cargo</label>
-          <select id="cargo" required class="w-full border-2 border-slate-200 rounded-lg px-3 py-2.5 focus:border-indigo-500 outline-none bg-white">
-            <option value="">-- Escolha --</option>
-            <option value="direcao">👔 Direção</option>
-            <option value="vice-direcao">👔 Vice-Direção</option>
-            <option value="secretaria">📁 Secretaria Escolar</option>
-            <option value="coordenacao">📚 Coordenação Pedagógica</option>
-            <option value="professor-regente">👨‍🏫 Professor Regente</option>
-            <option value="professor-artes">🎨 Professor de Artes</option>
-            <option value="professor-musica">🎵 Professor de Música</option>
-            <option value="professor-ingles">🌎 Professor de Inglês</option>
-            <option value="professor-ef">🏃 Professor de Educação Física</option>
-          </select>
+          <label for="loginUsuario" class="block text-xs font-semibold text-slate-600 mb-1">Usuário</label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+              <i class="fa-solid fa-user"></i>
+            </span>
+            <input type="text" id="loginUsuario" autocomplete="username" placeholder="Digite seu usuário (ex: admin)" required
+                   class="w-full border-2 border-slate-200 rounded-lg pl-9 pr-3 py-2.5 focus:border-indigo-500 outline-none">
+          </div>
         </div>
+
         <div>
-          <label for="nome" class="block text-xs font-semibold text-slate-600 mb-1">Seu Nome</label>
-          <input type="text" id="nome" placeholder="Digite seu nome conforme cadastrado na planilha" required class="w-full border-2 border-slate-200 rounded-lg px-3 py-2.5 focus:border-indigo-500 outline-none uppercase">
+          <label for="loginSenha" class="block text-xs font-semibold text-slate-600 mb-1">Senha</label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+              <i class="fa-solid fa-lock"></i>
+            </span>
+            <input type="password" id="loginSenha" autocomplete="current-password" placeholder="Digite sua senha" required
+                   class="w-full border-2 border-slate-200 rounded-lg pl-9 pr-10 py-2.5 focus:border-indigo-500 outline-none">
+            <button type="button" onclick="alternarVisibilidadeSenha('loginSenha', this)" title="Mostrar/Ocultar senha"
+                    class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-700">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
         </div>
-        <button type="submit" class="w-full bg-gradient-to-r from-[#252338] to-[#7c2d45] hover:opacity-95 text-white font-semibold py-3 rounded-lg shadow transition">
-          Entrar no Sistema
+
+        <button type="submit" id="btnLoginSubmit" class="w-full bg-gradient-to-r from-[#252338] to-[#7c2d45] hover:opacity-95 disabled:opacity-60 text-white font-semibold py-3 rounded-lg shadow transition">
+          <i class="fa-solid fa-right-to-bracket mr-1"></i> Entrar no Sistema
         </button>
       </form>
 
