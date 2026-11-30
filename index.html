@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="app-version" content="v2.10">
+  <meta name="app-version" content="v3.0">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
@@ -243,7 +243,7 @@
           <i class="fa-solid fa-gear w-5 text-center"></i> Configurações
         </button>
 
-        <!-- PROFESSOR (NOVA SEQUÊNCIA) -->
+        <!-- PROFESSOR -->
         <button onclick="navegar('professor','presencas')" id="nav-professor-presencas" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
           <i class="fa-solid fa-user-check w-5 text-center"></i> Presenças
         </button>
@@ -285,6 +285,10 @@
 
         <!-- COMUM A TODA A EQUIPE -->
         <div class="my-2 border-t border-white/10"></div>
+        <button onclick="navegar('agenda')" id="nav-agenda" data-roles="direcao,vice-direcao,secretaria,coordenacao,professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
+          <i class="fa-solid fa-calendar-days w-5 text-center"></i> Agenda Escolar
+          <span id="agendaNovosBadge" class="hidden ml-auto bg-emerald-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
+        </button>
         <button onclick="navegar('arquivos')" id="nav-arquivos" data-roles="direcao,vice-direcao,secretaria,coordenacao,professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
           <i class="fa-solid fa-paperclip w-5 text-center"></i> Envio de Arquivos
           <span id="arquivosNovosBadge" class="hidden ml-auto bg-indigo-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
@@ -814,6 +818,165 @@
             </div>
           </div>
         </section>
+
+    <!-- ==================== [BLOCO 12B] SEÇÃO 6: AGENDA ESCOLAR COMPARTILHADA & MODAIS ==================== -->
+        <style>
+          .popup-notif.tipo-agenda { border-left-color: #10b981; }
+          .agenda-cell { min-height: 92px; transition: background-color 0.15s; }
+          .agenda-cell:hover { background-color: #f8fafc; }
+          .agenda-cell.hoje { background-color: #eef2ff; box-shadow: inset 0 0 0 2px #4f46e5; }
+          @media (max-width: 720px) { .agenda-cell { min-height: 68px; padding: 4px !important; } }
+        </style>
+
+        <section id="agendaArea" class="secao hidden p-6 space-y-5">
+          <!-- Cabeçalho -->
+          <div class="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-800">📅 Agenda Escolar Compartilhada</h2>
+              <p class="text-sm text-slate-500">Calendário letivo, reuniões, prazos de notas e eventos oficiais da escola</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="atualizarAgendaDoServidor(true)" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3.5 py-2 rounded-lg text-xs font-semibold">
+                🔄 Atualizar
+              </button>
+              <button id="btnNovoEventoAgenda" onclick="abrirModalNovoEventoAgenda()" class="hidden bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-sm transition">
+                <i class="fa-solid fa-plus mr-1"></i> Novo Compromisso
+              </button>
+            </div>
+          </div>
+
+          <!-- Banner de Compromissos de Hoje / Amanhã -->
+          <div id="agendaBannerProximos" class="hidden bg-gradient-to-r from-amber-50 to-indigo-50 border border-amber-200 rounded-xl p-4 space-y-2"></div>
+
+          <!-- Barra de Controles: Alternar Visualização + Filtros -->
+          <div class="bg-white p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <button id="btnAgendaViewMes" onclick="mudarVisaoAgenda('mes')" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition">
+                <i class="fa-solid fa-calendar-days mr-1"></i> Grade Mensal
+              </button>
+              <button id="btnAgendaViewLista" onclick="mudarVisaoAgenda('lista')" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+                <i class="fa-solid fa-list-ul mr-1"></i> Próximos Compromissos
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <select id="agendaFiltroCategoria" onchange="renderizarAgenda()" class="border rounded-lg px-2.5 py-1.5 bg-white text-slate-700">
+                <option value="">Todas as Categorias</option>
+                <option value="PEDAGOGICO">📘 Pedagógico / HTPC</option>
+                <option value="PRAZO">🚨 Prazo de Notas / Relatórios</option>
+                <option value="REUNIAO">🟣 Conselho / Reunião de Pais</option>
+                <option value="EVENTO">🎉 Evento Escolar / Comemoração</option>
+                <option value="FERIADO">🟡 Feriado / Recesso / Ponto Fac.</option>
+              </select>
+              <input type="text" id="agendaFiltroBusca" oninput="renderizarAgenda()" placeholder="🔎 Buscar evento..." class="border rounded-lg px-2.5 py-1.5 bg-white text-slate-700 outline-none focus:border-indigo-500">
+            </div>
+          </div>
+
+          <!-- Legenda das Categorias -->
+          <div class="flex flex-wrap gap-2 text-[11px] font-semibold">
+            <span class="px-2.5 py-1 rounded-full bg-blue-100 text-blue-800">📘 Pedagógico / HTPC</span>
+            <span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800">🚨 Prazo de Notas / Relatórios</span>
+            <span class="px-2.5 py-1 rounded-full bg-purple-100 text-purple-800">🟣 Conselho / Reunião de Pais</span>
+            <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">🎉 Eventos Escolares</span>
+            <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">🟡 Feriado / Recesso</span>
+          </div>
+
+          <!-- VISÃO 1: GRADE MENSAL -->
+          <div id="agendaVisaoMes" class="bg-white rounded-xl border overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-3 bg-slate-50 border-b">
+              <button onclick="navegarMesAgenda(-1)" class="px-3 py-1.5 rounded-lg bg-white border hover:bg-slate-100 text-xs font-bold text-slate-700">◀ Anterior</button>
+              <div class="flex items-center gap-2">
+                <h3 id="agendaMesTitulo" class="font-bold text-slate-800 text-sm sm:text-base capitalize">-</h3>
+                <button onclick="irParaHojeAgenda()" class="px-2.5 py-1 rounded-md bg-indigo-100 text-indigo-700 text-[11px] font-bold hover:bg-indigo-200">Hoje</button>
+              </div>
+              <button onclick="navegarMesAgenda(1)" class="px-3 py-1.5 rounded-lg bg-white border hover:bg-slate-100 text-xs font-bold text-slate-700">Próximo ▶</button>
+            </div>
+            <div class="grid grid-cols-7 text-center text-[11px] font-bold text-slate-500 bg-slate-100 border-b py-2">
+              <div>DOM</div><div>SEG</div><div>TER</div><div>QUA</div><div>QUI</div><div>SEX</div><div>SÁB</div>
+            </div>
+            <div id="agendaGradeDias" class="grid grid-cols-7 divide-x divide-y border-slate-200"></div>
+          </div>
+
+          <!-- VISÃO 2: LISTA CRONOLÓGICA -->
+          <div id="agendaVisaoLista" class="hidden space-y-3"></div>
+        </section>
+
+        <!-- MODAL: CRIAR / EDITAR COMPROMISSO -->
+        <div id="modalEventoAgenda" class="modal-overlay">
+          <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4">
+            <div class="flex justify-between items-center border-b pb-3">
+              <h3 id="modalEventoAgendaTitulo" class="font-bold text-slate-800 text-base">📅 Novo Compromisso</h3>
+              <button onclick="fecharModal('modalEventoAgenda')" class="text-slate-400 hover:text-slate-700 text-xl leading-none">×</button>
+            </div>
+
+            <form id="formEventoAgenda" onsubmit="salvarEventoAgendaSubmit(event)" class="space-y-3 text-sm">
+              <input type="hidden" id="agendaEvId">
+              <div>
+                <label class="text-xs font-semibold text-slate-600 block mb-1">Título do Compromisso *</label>
+                <input type="text" id="agendaEvTitulo" required placeholder="Ex: Conselho de Classe 3º Bimestre" class="w-full border rounded-lg px-3 py-2 outline-none focus:border-indigo-500">
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="text-xs font-semibold text-slate-600 block mb-1">Data *</label>
+                  <input type="date" id="agendaEvData" required class="w-full border rounded-lg px-3 py-2 outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                  <label class="text-xs font-semibold text-slate-600 block mb-1">Hora Início</label>
+                  <input type="time" id="agendaEvHoraInicio" class="w-full border rounded-lg px-3 py-2 outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                  <label class="text-xs font-semibold text-slate-600 block mb-1">Hora Fim</label>
+                  <input type="time" id="agendaEvHoraFim" class="w-full border rounded-lg px-3 py-2 outline-none focus:border-indigo-500">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="text-xs font-semibold text-slate-600 block mb-1">Categoria *</label>
+                  <select id="agendaEvCategoria" required class="w-full border rounded-lg px-3 py-2 bg-white outline-none focus:border-indigo-500">
+                    <option value="PEDAGOGICO">📘 Pedagógico / HTPC</option>
+                    <option value="PRAZO">🚨 Prazo de Notas / Relatórios</option>
+                    <option value="REUNIAO">🟣 Conselho / Reunião de Pais</option>
+                    <option value="EVENTO">🎉 Evento Escolar / Comemoração</option>
+                    <option value="FERIADO">🟡 Feriado / Recesso / Ponto Fac.</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-xs font-semibold text-slate-600 block mb-1">Público-Alvo *</label>
+                  <select id="agendaEvPublico" required class="w-full border rounded-lg px-3 py-2 bg-white outline-none focus:border-indigo-500"></select>
+                </div>
+              </div>
+
+              <div>
+                <label class="text-xs font-semibold text-slate-600 block mb-1">Local</label>
+                <input type="text" id="agendaEvLocal" placeholder="Ex: Sala dos Professores, Pátio, Online..." class="w-full border rounded-lg px-3 py-2 outline-none focus:border-indigo-500">
+              </div>
+
+              <div>
+                <label class="text-xs font-semibold text-slate-600 block mb-1">Descrição / Pauta</label>
+                <textarea id="agendaEvDescricao" rows="3" placeholder="Detalhes, orientações ou documentos necessários..." class="w-full border rounded-lg px-3 py-2 outline-none focus:border-indigo-500"></textarea>
+              </div>
+
+              <div class="flex justify-end gap-2 pt-2 border-t">
+                <button type="button" onclick="fecharModal('modalEventoAgenda')" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Cancelar</button>
+                <button type="submit" id="btnSalvarEventoAgenda" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">💾 Salvar Compromisso</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- MODAL: DETALHES DO COMPROMISSO, CIENTE & GOOGLE AGENDA -->
+        <div id="modalDetalhesAgenda" class="modal-overlay">
+          <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4">
+            <div class="flex justify-between items-start gap-3 border-b pb-3">
+              <div id="detalheAgendaHeader" class="min-w-0"></div>
+              <button onclick="fecharModal('modalDetalhesAgenda')" class="text-slate-400 hover:text-slate-700 text-xl leading-none flex-shrink-0">×</button>
+            </div>
+            <div id="detalheAgendaCorpo" class="space-y-3 text-sm text-slate-700"></div>
+            <div id="detalheAgendaAcoes" class="flex flex-wrap justify-between items-center gap-2 pt-3 border-t"></div>
+          </div>
+        </div>
 
 <!-- ==================== [BLOCO 13] MODAIS: ALUNO, PROFESSOR & MATRÍCULA ==================== -->
   <!-- Modal Cadastro Aluno -->
@@ -1599,7 +1762,7 @@
 
     function navegar(sec, sub = null) {
       toggleSidebarMobile(false);
-      ['secretariaArea', 'professorArea', 'coordenadorArea', 'direcaoArea', 'arquivosArea'].forEach(id => {
+      ['secretariaArea', 'professorArea', 'coordenadorArea', 'direcaoArea', 'arquivosArea', 'agendaArea'].forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
       });
 
@@ -1610,7 +1773,8 @@
 
       const mapaSec = {
         secretaria: 'secretariaArea', professor: 'professorArea',
-        coordenacao: 'coordenadorArea', direcao: 'direcaoArea', arquivos: 'arquivosArea'
+        coordenacao: 'coordenadorArea', direcao: 'direcaoArea',
+        arquivos: 'arquivosArea', agenda: 'agendaArea'
       };
       document.getElementById(mapaSec[sec])?.classList.remove('hidden');
       salvarSessao(sec, subEfetiva);
@@ -1631,6 +1795,8 @@
         renderStatsGerenciais(); carregarTurmasDirecao();
       } else if (sec === 'arquivos') {
         popularDestinatariosArquivos(); carregarArquivosEquipe();
+      } else if (sec === 'agenda') {
+        abrirSecaoAgenda();
       }
     }
 
@@ -1722,6 +1888,7 @@
 
       chatInit(currentUser.nome, cargo);
       carregarArquivosEquipe();
+      atualizarAgendaDoServidor(false);
       renderNotificacoesPainel();
       return true;
     }
@@ -2802,6 +2969,542 @@
       document.getElementById('arquivosRecebidosLista').innerHTML = recebidos.length ? recebidos.slice().reverse().map(a => renderItem(a, false)).join('') : '<p class="text-slate-400 text-xs text-center py-6">Nenhum arquivo recebido.</p>';
       document.getElementById('arquivosEnviadosLista').innerHTML = enviados.length ? enviados.slice().reverse().map(a => renderItem(a, true)).join('') : '<p class="text-slate-400 text-xs text-center py-6">Nenhum arquivo enviado.</p>';
     }
+
+  // ==================== [BLOCO 28B] AGENDA ESCOLAR COMPARTILHADA ====================
+    const AGENDA_CATEGORIAS = {
+      PEDAGOGICO: { label: 'Pedagógico / HTPC', icone: '📘', pill: 'bg-blue-100 text-blue-800 border-blue-200', border: 'border-l-blue-500' },
+      PRAZO:      { label: 'Prazo de Notas / Relatórios', icone: '🚨', pill: 'bg-rose-100 text-rose-800 border-rose-200', border: 'border-l-rose-500' },
+      REUNIAO:    { label: 'Conselho / Reunião de Pais', icone: '🟣', pill: 'bg-purple-100 text-purple-800 border-purple-200', border: 'border-l-purple-500' },
+      EVENTO:     { label: 'Evento Escolar', icone: '🎉', pill: 'bg-emerald-100 text-emerald-800 border-emerald-200', border: 'border-l-emerald-500' },
+      FERIADO:    { label: 'Feriado / Recesso', icone: '🟡', pill: 'bg-amber-100 text-amber-800 border-amber-200', border: 'border-l-amber-500' }
+    };
+
+    const AGENDA_STATE = {
+      eventos: [],
+      visao: window.innerWidth < 720 ? 'lista' : 'mes',
+      ano: new Date().getFullYear(),
+      mes: new Date().getMonth(), // 0-11
+      assinaturas: {}, // { id: atualizadoEm }
+      novosCount: 0,
+      primeiroCarregamento: true,
+      ultimoUsuario: ''
+    };
+
+    function usuarioPodeEditarAgenda() {
+      return ['direcao', 'vice-direcao', 'coordenacao', 'secretaria'].includes(currentUser.cargo);
+    }
+
+    function normalizarDataISO(valor) {
+      if (!valor) return '';
+      const s = String(valor).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      // DD/MM/YYYY
+      const mBR = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+      if (mBR) return `${mBR[3]}-${mBR[2]}-${mBR[1]}`;
+      // Date(YYYY,M,D) do Google Sheets
+      const mGviz = s.match(/^Date\((\d{4}),(\d{1,2}),(\d{1,2})/);
+      if (mGviz) {
+        const y = mGviz[1];
+        const m = String(Number(mGviz[2]) + 1).padStart(2, '0');
+        const d = String(Number(mGviz[3])).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+      const dObj = new Date(s);
+      if (!isNaN(dObj.getTime())) {
+        return dObj.toISOString().split('T')[0];
+      }
+      return '';
+    }
+
+    function formatarDataISOParaBR(iso) {
+      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '';
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function parseListaCientes(str) {
+      if (!str) return [];
+      return String(str).split('|').map(x => x.trim()).filter(Boolean);
+    }
+
+    function usuarioJaDeuCiente(ev) {
+      const eu = normalizarNome(currentUser.nome);
+      return parseListaCientes(ev.cientes).some(item => normalizarNome(item.split('(')[0]) === eu);
+    }
+
+    function formatarPublicoAlvoLabel(codigo) {
+      const mapa = {
+        TODOS: '👥 Toda a Equipe Escolar',
+        PROFESSORES: '👨‍🏫 Todos os Professores',
+        REGENTES: '📘 Apenas Professores Regentes',
+        ESPECIALISTAS: '🎨 Apenas Professores Especialistas',
+        GESTAO: '👔 Apenas Gestão'
+      };
+      if (mapa[codigo]) return mapa[codigo];
+      if (String(codigo || '').startsWith('TURMA:')) return `🏫 Turma ${codigo.replace('TURMA:', '')}`;
+      return codigo || '👥 Toda a Equipe Escolar';
+    }
+
+    function usuarioPodeVerEventoAgenda(ev) {
+      if (usuarioPodeEditarAgenda()) return true;
+      const pub = String(ev.publico || 'TODOS').toUpperCase().trim();
+      if (pub === 'TODOS' || pub === 'PROFESSORES') return true;
+      if (pub === 'GESTAO') return false;
+      const tipoProf = currentUser.professorData?.tipo || '';
+      const ehEspecialista = isProfessorEspecialista(tipoProf);
+      if (pub === 'REGENTES') return !ehEspecialista;
+      if (pub === 'ESPECIALISTAS') return ehEspecialista;
+      if (pub.startsWith('TURMA:')) {
+        const turmaAlvo = normalizarTurma(pub.replace('TURMA:', ''));
+        return (currentUser.turmas || []).some(t => normalizarTurma(t) === turmaAlvo);
+      }
+      return true;
+    }
+
+    function atualizarBadgeAgenda(qtd) {
+      const b = document.getElementById('agendaNovosBadge');
+      if (!b) return;
+      if (qtd > 0) { b.textContent = qtd > 99 ? '99+' : qtd; b.classList.remove('hidden'); }
+      else b.classList.add('hidden');
+    }
+
+    function verificarNovosEventosAgendaPopup(eventosVisiveis) {
+      const eu = normalizarNome(currentUser.nome);
+      if (!eu) return;
+
+      if (AGENDA_STATE.ultimoUsuario !== eu) {
+        AGENDA_STATE.assinaturas = {};
+        AGENDA_STATE.novosCount = 0;
+        AGENDA_STATE.primeiroCarregamento = true;
+        AGENDA_STATE.ultimoUsuario = eu;
+        atualizarBadgeAgenda(0);
+      }
+
+      const naTelaAgenda = !document.getElementById('agendaArea')?.classList.contains('hidden');
+      if (naTelaAgenda && AGENDA_STATE.novosCount > 0) {
+        AGENDA_STATE.novosCount = 0;
+        atualizarBadgeAgenda(0);
+      }
+
+      eventosVisiveis.forEach(ev => {
+        const assinaturaAtual = `${ev.titulo}|${ev.data}|${ev.horaInicio}|${ev.atualizadoEm}`;
+        const anterior = AGENDA_STATE.assinaturas[ev.id];
+
+        if (!AGENDA_STATE.primeiroCarregamento && anterior !== assinaturaAtual) {
+          const ehMeuProprio = normalizarNome(ev.criadoPor) === eu;
+          if (!ehMeuProprio) {
+            if (!naTelaAgenda) {
+              AGENDA_STATE.novosCount++;
+              atualizarBadgeAgenda(AGENDA_STATE.novosCount);
+            }
+            const cat = AGENDA_CATEGORIAS[ev.categoria] || AGENDA_CATEGORIAS.EVENTO;
+            mostrarPopupNotificacao({
+              popupDomId: 'popup_agenda_' + String(ev.id).replace(/[^a-zA-Z0-9_]/g, ''),
+              tipo: 'agenda',
+              iconeCustom: cat.icone,
+              tituloHtml: `${anterior ? '🔄 Agenda atualizada' : '📅 Novo compromisso na Agenda'}`,
+              descricao: `${ev.titulo} — ${formatarDataISOParaBR(ev.data)}${ev.horaInicio ? ' às ' + ev.horaInicio : ''}`,
+              data: `Por ${ev.criadoPor || 'Gestão'} • Clique para ver`
+            }, () => {
+              AGENDA_STATE.novosCount = 0;
+              atualizarBadgeAgenda(0);
+              navegar('agenda');
+              setTimeout(() => abrirDetalhesEventoAgenda(ev.id), 150);
+            });
+          }
+        }
+        AGENDA_STATE.assinaturas[ev.id] = assinaturaAtual;
+      });
+
+      AGENDA_STATE.primeiroCarregamento = false;
+    }
+
+    async function atualizarAgendaDoServidor(mostrarAviso = false) {
+      if (!currentUser.cargo) return;
+      const res = await enviarParaGAS('buscarAgenda', {});
+      if (res && res.success && Array.isArray(res.eventos)) {
+        AGENDA_STATE.eventos = res.eventos.map(e => ({
+          id: String(e.ID || e.id || ''),
+          titulo: String(e.Titulo || ''),
+          data: normalizarDataISO(e.Data || ''),
+          horaInicio: String(e.Hora_Inicio || '').slice(0, 5),
+          horaFim: String(e.Hora_Fim || '').slice(0, 5),
+          categoria: String(e.Categoria || 'EVENTO').toUpperCase(),
+          publico: String(e.Publico_Alvo || 'TODOS').toUpperCase(),
+          local: String(e.Local || ''),
+          descricao: String(e.Descricao || ''),
+          criadoPor: String(e.Criado_Por || '').toUpperCase(),
+          cargo: String(e.Cargo || ''),
+          atualizadoEm: String(e.Atualizado_Em || ''),
+          cientes: String(e.Cientes || '')
+        })).filter(e => e.id && e.titulo && e.data);
+
+        const visiveis = AGENDA_STATE.eventos.filter(usuarioPodeVerEventoAgenda);
+        verificarNovosEventosAgendaPopup(visiveis);
+
+        if (!document.getElementById('agendaArea')?.classList.contains('hidden')) {
+          renderizarAgenda();
+        }
+        if (mostrarAviso) mostrarToast('✅ Agenda atualizada!', 'success');
+      }
+    }
+
+    function abrirSecaoAgenda() {
+      AGENDA_STATE.novosCount = 0;
+      atualizarBadgeAgenda(0);
+      document.getElementById('btnNovoEventoAgenda')?.classList.toggle('hidden', !usuarioPodeEditarAgenda());
+      popularSelectPublicoAgenda();
+      mudarVisaoAgenda(AGENDA_STATE.visao);
+      atualizarAgendaDoServidor(false);
+    }
+
+    function popularSelectPublicoAgenda() {
+      const sel = document.getElementById('agendaEvPublico');
+      if (!sel) return;
+      const turmas = Object.keys(db.turmas || {}).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      sel.innerHTML =
+        '<option value="TODOS">👥 Toda a Equipe Escolar</option>' +
+        '<option value="PROFESSORES">👨‍🏫 Todos os Professores</option>' +
+        '<option value="REGENTES">📘 Apenas Professores Regentes</option>' +
+        '<option value="ESPECIALISTAS">🎨 Apenas Professores Especialistas</option>' +
+        '<option value="GESTAO">👔 Apenas Gestão</option>' +
+        (turmas.length ? '<optgroup label="Turma Específica">' + turmas.map(t => `<option value="TURMA:${escapeHtml(t)}">🏫 Turma ${escapeHtml(t)}</option>`).join('') + '</optgroup>' : '');
+    }
+
+    function mudarVisaoAgenda(visao) {
+      AGENDA_STATE.visao = visao;
+      const ehMes = visao === 'mes';
+      document.getElementById('agendaVisaoMes')?.classList.toggle('hidden', !ehMes);
+      document.getElementById('agendaVisaoLista')?.classList.toggle('hidden', ehMes);
+
+      const bMes = document.getElementById('btnAgendaViewMes');
+      const bLista = document.getElementById('btnAgendaViewLista');
+      if (bMes && bLista) {
+        bMes.className = `px-3.5 py-2 rounded-lg text-xs font-semibold transition ${ehMes ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`;
+        bLista.className = `px-3.5 py-2 rounded-lg text-xs font-semibold transition ${!ehMes ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`;
+      }
+      renderizarAgenda();
+    }
+
+    function navegarMesAgenda(delta) {
+      AGENDA_STATE.mes += delta;
+      if (AGENDA_STATE.mes < 0) { AGENDA_STATE.mes = 11; AGENDA_STATE.ano--; }
+      if (AGENDA_STATE.mes > 11) { AGENDA_STATE.mes = 0; AGENDA_STATE.ano++; }
+      renderizarAgenda();
+    }
+
+    function irParaHojeAgenda() {
+      const h = new Date();
+      AGENDA_STATE.ano = h.getFullYear();
+      AGENDA_STATE.mes = h.getMonth();
+      renderizarAgenda();
+    }
+
+    function getEventosAgendaFiltrados() {
+      const cat = document.getElementById('agendaFiltroCategoria')?.value || '';
+      const q = (document.getElementById('agendaFiltroBusca')?.value || '').toLowerCase().trim();
+      return AGENDA_STATE.eventos
+        .filter(usuarioPodeVerEventoAgenda)
+        .filter(ev => !cat || ev.categoria === cat)
+        .filter(ev => !q || ev.titulo.toLowerCase().includes(q) || ev.descricao.toLowerCase().includes(q) || ev.local.toLowerCase().includes(q))
+        .sort((a, b) => a.data.localeCompare(b.data) || (a.horaInicio || '').localeCompare(b.horaInicio || ''));
+    }
+
+    function renderizarBannerProximosAgenda(eventos) {
+      const banner = document.getElementById('agendaBannerProximos');
+      if (!banner) return;
+      const hoje = new Date();
+      const isoHoje = hoje.toISOString().split('T')[0];
+      const amanha = new Date(hoje.getTime() + 86400000);
+      const isoAmanha = amanha.toISOString().split('T')[0];
+
+      const proximos = eventos.filter(e => e.data === isoHoje || e.data === isoAmanha);
+      if (!proximos.length) { banner.classList.add('hidden'); return; }
+
+      banner.classList.remove('hidden');
+      banner.innerHTML = `
+        <div class="text-xs font-bold text-amber-800 uppercase tracking-wide">⚡ Lembretes de Hoje e Amanhã</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+          ${proximos.map(ev => {
+            const cat = AGENDA_CATEGORIAS[ev.categoria] || AGENDA_CATEGORIAS.EVENTO;
+            const diaTxt = ev.data === isoHoje ? 'HOJE' : 'AMANHÃ';
+            return `<div onclick="abrirDetalhesEventoAgenda('${ev.id}')" class="cursor-pointer bg-white/90 hover:bg-white border border-amber-200 rounded-lg px-3 py-2 flex items-center justify-between gap-2 transition">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-800 truncate">${cat.icone} ${escapeHtml(ev.titulo)}</div>
+                <div class="text-[11px] text-slate-500">${diaTxt}${ev.horaInicio ? ' às ' + ev.horaInicio : ''}${ev.local ? ' • ' + escapeHtml(ev.local) : ''}</div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${ev.data === isoHoje ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'} flex-shrink-0">${diaTxt}</span>
+            </div>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderizarAgenda() {
+      const eventos = getEventosAgendaFiltrados();
+      renderizarBannerProximosAgenda(eventos);
+
+      if (AGENDA_STATE.visao === 'mes') {
+        renderizarGradeMensalAgenda(eventos);
+      } else {
+        renderizarListaAgenda(eventos);
+      }
+    }
+
+    function renderizarGradeMensalAgenda(eventos) {
+      const grade = document.getElementById('agendaGradeDias');
+      const titulo = document.getElementById('agendaMesTitulo');
+      if (!grade || !titulo) return;
+
+      const ano = AGENDA_STATE.ano, mes = AGENDA_STATE.mes;
+      const nomeMes = new Date(ano, mes, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+      titulo.textContent = nomeMes;
+
+      const primeiroDiaSemana = new Date(ano, mes, 1).getDay();
+      const totalDiasMes = new Date(ano, mes + 1, 0).getDate();
+      const isoHoje = new Date().toISOString().split('T')[0];
+
+      const porDia = {};
+      eventos.forEach(ev => {
+        if (!porDia[ev.data]) porDia[ev.data] = [];
+        porDia[ev.data].push(ev);
+      });
+
+      let html = '';
+      for (let i = 0; i < primeiroDiaSemana; i++) {
+        html += `<div class="agenda-cell bg-slate-50/70 p-2"></div>`;
+      }
+
+      for (let dia = 1; dia <= totalDiasMes; dia++) {
+        const iso = `${ano}-${String(mes + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+        const evsDia = porDia[iso] || [];
+        const ehHoje = iso === isoHoje;
+        const clickDia = usuarioPodeEditarAgenda() ? `onclick="abrirModalNovoEventoAgenda('${iso}')"` : '';
+
+        html += `<div ${clickDia} class="agenda-cell p-1.5 sm:p-2 ${ehHoje ? 'hoje' : 'bg-white'} ${usuarioPodeEditarAgenda() ? 'cursor-pointer' : ''} flex flex-col gap-1">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold ${ehHoje ? 'bg-indigo-600 text-white w-6 h-6 rounded-full flex items-center justify-center' : 'text-slate-700'}">${dia}</span>
+            ${usuarioPodeEditarAgenda() ? '<span class="text-[10px] text-slate-300 hover:text-indigo-500 hidden sm:inline">+</span>' : ''}
+          </div>
+          <div class="space-y-1 overflow-hidden">
+            ${evsDia.slice(0, 3).map(ev => {
+              const cat = AGENDA_CATEGORIAS[ev.categoria] || AGENDA_CATEGORIAS.EVENTO;
+              return `<div onclick="event.stopPropagation();abrirDetalhesEventoAgenda('${ev.id}')" title="${escapeHtml(ev.titulo)}"
+                           class="cursor-pointer px-1.5 py-0.5 rounded border text-[10px] font-semibold truncate ${cat.pill}">
+                ${ev.horaInicio ? ev.horaInicio + ' ' : ''}${escapeHtml(ev.titulo)}
+              </div>`;
+            }).join('')}
+            ${evsDia.length > 3 ? `<div class="text-[10px] text-indigo-600 font-bold pl-1">+${evsDia.length - 3} mais</div>` : ''}
+          </div>
+        </div>`;
+      }
+
+      grade.innerHTML = html;
+    }
+
+    function renderizarListaAgenda(eventos) {
+      const box = document.getElementById('agendaVisaoLista');
+      if (!box) return;
+      const isoHoje = new Date().toISOString().split('T')[0];
+      const futuros = eventos.filter(e => e.data >= isoHoje);
+      const passados = eventos.filter(e => e.data < isoHoje).reverse().slice(0, 10);
+
+      const renderCard = (ev, passado = false) => {
+        const cat = AGENDA_CATEGORIAS[ev.categoria] || AGENDA_CATEGORIAS.EVENTO;
+        const cientes = parseListaCientes(ev.cientes);
+        const jaCiente = usuarioJaDeuCiente(ev);
+        return `<div onclick="abrirDetalhesEventoAgenda('${ev.id}')" class="cursor-pointer bg-white hover:shadow-md border border-l-4 ${cat.border} rounded-xl p-4 flex flex-wrap justify-between items-center gap-3 transition ${passado ? 'opacity-65' : ''}">
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${cat.pill}">${cat.icone} ${cat.label}</span>
+              <span class="text-xs font-bold text-indigo-700">📅 ${formatarDataISOParaBR(ev.data)}${ev.horaInicio ? ' • 🕒 ' + ev.horaInicio + (ev.horaFim ? ' às ' + ev.horaFim : '') : ''}</span>
+            </div>
+            <div class="font-bold text-slate-800 text-sm">${escapeHtml(ev.titulo)}</div>
+            <div class="text-xs text-slate-500 flex flex-wrap gap-3">
+              <span>${escapeHtml(formatarPublicoAlvoLabel(ev.publico))}</span>
+              ${ev.local ? `<span>📍 ${escapeHtml(ev.local)}</span>` : ''}
+            </div>
+          </div>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            ${jaCiente ? '<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-bold">✅ Ciente</span>' : ''}
+            ${usuarioPodeEditarAgenda() ? `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold">👁️ ${cientes.length}</span>` : ''}
+          </div>
+        </div>`;
+      };
+
+      let html = '';
+      if (futuros.length) {
+        html += `<h4 class="text-xs font-bold text-slate-500 uppercase px-1">Próximos Compromissos (${futuros.length})</h4>` + futuros.map(e => renderCard(e, false)).join('');
+      } else {
+        html += '<div class="bg-white rounded-xl border p-8 text-center text-slate-400 text-sm">Nenhum compromisso futuro agendado.</div>';
+      }
+      if (passados.length) {
+        html += `<h4 class="text-xs font-bold text-slate-400 uppercase px-1 pt-4">Anteriores Recentes</h4>` + passados.map(e => renderCard(e, true)).join('');
+      }
+      box.innerHTML = html;
+    }
+
+    function gerarLinkGoogleAgenda(ev) {
+      const dataLimpa = ev.data.replace(/-/g, '');
+      let datesParam = '';
+      if (ev.horaInicio) {
+        const ini = ev.horaInicio.replace(':', '') + '00';
+        const fim = (ev.horaFim || ev.horaInicio).replace(':', '') + '00';
+        datesParam = `${dataLimpa}T${ini}/${dataLimpa}T${fim}`;
+      } else {
+        const prox = new Date(ev.data + 'T12:00:00');
+        prox.setDate(prox.getDate() + 1);
+        datesParam = `${dataLimpa}/${prox.toISOString().split('T')[0].replace(/-/g, '')}`;
+      }
+      const params = new URLSearchParams({
+        action: 'TEMPLATE',
+        text: `[EMEF Aureliano] ${ev.titulo}`,
+        dates: datesParam,
+        details: `${ev.descricao || ''}\n\nPúblico: ${formatarPublicoAlvoLabel(ev.publico)}\nRegistrado por: ${ev.criadoPor || 'Gestão'}`,
+        location: ev.local || 'EMEF Cel. Aureliano Junqueira Franco'
+      });
+      return `https://calendar.google.com/calendar/render?${params.toString()}`;
+    }
+
+    function abrirDetalhesEventoAgenda(id) {
+      const ev = AGENDA_STATE.eventos.find(e => e.id === id);
+      if (!ev) return;
+      const cat = AGENDA_CATEGORIAS[ev.categoria] || AGENDA_CATEGORIAS.EVENTO;
+      const cientes = parseListaCientes(ev.cientes);
+      const jaCiente = usuarioJaDeuCiente(ev);
+      const podeEditar = usuarioPodeEditarAgenda();
+
+      document.getElementById('detalheAgendaHeader').innerHTML = `
+        <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border mb-1 ${cat.pill}">${cat.icone} ${cat.label}</span>
+        <h3 class="font-bold text-slate-800 text-base">${escapeHtml(ev.titulo)}</h3>
+      `;
+
+      document.getElementById('detalheAgendaCorpo').innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl border text-xs">
+          <div><strong class="text-slate-500">📅 Data:</strong> ${formatarDataISOParaBR(ev.data)}</div>
+          <div><strong class="text-slate-500">🕒 Horário:</strong> ${ev.horaInicio ? ev.horaInicio + (ev.horaFim ? ' às ' + ev.horaFim : '') : 'Dia todo'}</div>
+          <div><strong class="text-slate-500">👥 Público:</strong> ${escapeHtml(formatarPublicoAlvoLabel(ev.publico))}</div>
+          <div><strong class="text-slate-500">📍 Local:</strong> ${escapeHtml(ev.local || 'Não informado')}</div>
+        </div>
+        ${ev.descricao ? `<div class="bg-white border rounded-xl p-3 text-xs whitespace-pre-wrap leading-relaxed">${escapeHtml(ev.descricao)}</div>` : ''}
+        <div class="text-[11px] text-slate-400">Criado/atualizado por <b>${escapeHtml(ev.criadoPor || 'Gestão')}</b>${ev.atualizadoEm ? ' em ' + escapeHtml(ev.atualizadoEm) : ''}</div>
+        ${podeEditar ? `
+          <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 text-xs">
+            <div class="font-bold text-emerald-800 mb-1">👁️ Confirmações de Leitura (${cientes.length})</div>
+            <div class="text-emerald-700">${cientes.length ? cientes.map(c => `<span class="inline-block bg-white border border-emerald-200 rounded-full px-2 py-0.5 mr-1 mb-1 text-[11px]">${escapeHtml(c)}</span>`).join('') : 'Ninguém confirmou ciente ainda.'}</div>
+          </div>
+        ` : ''}
+      `;
+
+      document.getElementById('detalheAgendaAcoes').innerHTML = `
+        <div class="flex flex-wrap gap-2">
+          ${jaCiente
+            ? '<span class="px-3 py-2 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold">✅ Você já confirmou ciente</span>'
+            : `<button onclick="confirmarCienteEventoAgenda('${ev.id}')" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">✅ Confirmar Ciente</button>`
+          }
+          <a href="${gerarLinkGoogleAgenda(ev)}" target="_blank" class="px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold">
+            <i class="fa-brands fa-google mr-1"></i> Salvar no Google Agenda
+          </a>
+        </div>
+        ${podeEditar ? `
+          <div class="flex gap-2">
+            <button onclick="fecharModal('modalDetalhesAgenda');abrirModalEditarEventoAgenda('${ev.id}')" class="px-3 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-semibold">✏️ Editar</button>
+            <button onclick="excluirEventoAgendaConfirmar('${ev.id}')" class="px-3 py-2 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold">🗑️ Excluir</button>
+          </div>
+        ` : ''}
+      `;
+
+      document.getElementById('modalDetalhesAgenda').classList.add('active');
+    }
+
+    function abrirModalNovoEventoAgenda(dataPreenchida = '') {
+      if (!usuarioPodeEditarAgenda()) return;
+      popularSelectPublicoAgenda();
+      document.getElementById('modalEventoAgendaTitulo').textContent = '📅 Novo Compromisso';
+      document.getElementById('formEventoAgenda').reset();
+      document.getElementById('agendaEvId').value = '';
+      document.getElementById('agendaEvData').value = dataPreenchida || new Date().toISOString().split('T')[0];
+      document.getElementById('modalEventoAgenda').classList.add('active');
+    }
+
+    function abrirModalEditarEventoAgenda(id) {
+      if (!usuarioPodeEditarAgenda()) return;
+      const ev = AGENDA_STATE.eventos.find(e => e.id === id);
+      if (!ev) return;
+      popularSelectPublicoAgenda();
+      document.getElementById('modalEventoAgendaTitulo').textContent = '✏️ Editar Compromisso';
+      document.getElementById('agendaEvId').value = ev.id;
+      document.getElementById('agendaEvTitulo').value = ev.titulo;
+      document.getElementById('agendaEvData').value = ev.data;
+      document.getElementById('agendaEvHoraInicio').value = ev.horaInicio || '';
+      document.getElementById('agendaEvHoraFim').value = ev.horaFim || '';
+      document.getElementById('agendaEvCategoria').value = ev.categoria || 'EVENTO';
+      document.getElementById('agendaEvPublico').value = ev.publico || 'TODOS';
+      document.getElementById('agendaEvLocal').value = ev.local || '';
+      document.getElementById('agendaEvDescricao').value = ev.descricao || '';
+      document.getElementById('modalEventoAgenda').classList.add('active');
+    }
+
+    async function salvarEventoAgendaSubmit(e) {
+      e.preventDefault();
+      if (!usuarioPodeEditarAgenda()) return;
+      const btn = document.getElementById('btnSalvarEventoAgenda');
+      btn.disabled = true; btn.textContent = '⏳ Salvando...';
+
+      const payload = {
+        ID: document.getElementById('agendaEvId').value || '',
+        Titulo: document.getElementById('agendaEvTitulo').value.trim(),
+        Data: document.getElementById('agendaEvData').value,
+        Hora_Inicio: document.getElementById('agendaEvHoraInicio').value,
+        Hora_Fim: document.getElementById('agendaEvHoraFim').value,
+        Categoria: document.getElementById('agendaEvCategoria').value,
+        Publico_Alvo: document.getElementById('agendaEvPublico').value,
+        Local: document.getElementById('agendaEvLocal').value.trim(),
+        Descricao: document.getElementById('agendaEvDescricao').value.trim(),
+        Criado_Por: currentUser.nome,
+        Cargo: currentUser.cargo
+      };
+
+      const res = await enviarParaGAS('salvarEventoAgenda', payload);
+      btn.disabled = false; btn.textContent = '💾 Salvar Compromisso';
+
+      if (res && res.success) {
+        fecharModal('modalEventoAgenda');
+        mostrarToast('✅ Compromisso salvo na Agenda Escolar!', 'success');
+        await atualizarAgendaDoServidor(false);
+        renderizarAgenda();
+      } else {
+        mostrarToast('❌ ' + (res?.error || 'Erro ao salvar compromisso.'), 'error');
+      }
+    }
+
+    async function excluirEventoAgendaConfirmar(id) {
+      if (!usuarioPodeEditarAgenda()) return;
+      if (!confirm('Deseja realmente excluir este compromisso da agenda?')) return;
+      const res = await enviarParaGAS('excluirEventoAgenda', { id });
+      if (res && res.success) {
+        fecharModal('modalDetalhesAgenda');
+        AGENDA_STATE.eventos = AGENDA_STATE.eventos.filter(e => e.id !== id);
+        renderizarAgenda();
+        mostrarToast('🗑️ Compromisso excluído.', 'info');
+      } else {
+        mostrarToast('❌ ' + (res?.error || 'Erro ao excluir.'), 'error');
+      }
+    }
+
+    async function confirmarCienteEventoAgenda(id) {
+      const ev = AGENDA_STATE.eventos.find(e => e.id === id);
+      if (!ev) return;
+      const res = await enviarParaGAS('confirmarCienteAgenda', { id, usuario: currentUser.nome });
+      if (res && res.success) {
+        ev.cientes = res.cientes || ev.cientes;
+        renderizarAgenda();
+        abrirDetalhesEventoAgenda(id);
+        mostrarToast('✅ Confirmação registrada!', 'success');
+      } else {
+        mostrarToast('❌ ' + (res?.error || 'Erro ao confirmar ciente.'), 'error');
+      }
+    }
     
 // ==================== [BLOCO 29] CHAT INTERNO DA EQUIPE, DIGITANDO (...), POPUPS & NOTIFICAÇÕES ====================
     const CHAT = {
@@ -3206,7 +3909,6 @@
       carregarRelatoriosVisualizados();
       await carregarDadosPlanilha();
 
-      // Restaura automaticamente o login e a subseção salvos após recarregar a página
       const sessao = lerSessao();
       if (sessao) {
         const ok = aplicarLoginUsuario(sessao.cargo, sessao.nome, sessao.ultimaSecao || '', sessao.ultimaSub || '', true);
@@ -3214,7 +3916,7 @@
       }
     });
 
-    // Polling de novos arquivos recebidos (a cada 15s)
+    // Polling de novos arquivos (15s)
     setInterval(async () => {
       if (!currentUser.cargo) return;
       await carregarAbaEspecifica(SHEET_CONFIG.abas.arquivosEquipe, 'arquivosEquipe');
@@ -3231,7 +3933,13 @@
       carregarArquivosEquipe();
     }, 15000);
 
-    // Polling de relatórios para a Coordenação (a cada 30s)
+    // Polling da Agenda Compartilhada (20s)
+    setInterval(async () => {
+      if (!currentUser.cargo) return;
+      await atualizarAgendaDoServidor(false);
+    }, 20000);
+
+    // Polling de relatórios para a Coordenação (30s)
     setInterval(async () => {
       if (currentUser.cargo !== 'coordenacao') return;
       await carregarAbaEspecifica(SHEET_CONFIG.abas.relatoriosGerados, 'relatoriosGerados');
