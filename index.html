@@ -2035,7 +2035,8 @@
       const dom = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
       return `${String(dom.getDate()).padStart(2, '0')}-${String(dom.getMonth() + 1).padStart(2, '0')}-${dom.getFullYear()}`;
     }
-// ==================== [BLOCO 21] CARGOS, LOGIN SEGURO, BOAS-VINDAS, SESSÃO & NAVEGAÇÃO ====================
+    
+// ==================== [BLOCO 21] CARGOS, LOGIN SEGURO, BOAS-VINDAS, SESSÃO & NAVEGAÇÃO BLINDADA ====================
     const cargoConfig = {
       'admin': { titulo: '🛡️ Administrador Master', cores: 'direcao' },
       'direcao': { titulo: '👔 Direção', cores: 'direcao' },
@@ -2095,7 +2096,7 @@
             overlay.classList.remove('welcome-overlay-exit');
             resolve();
           }, 450);
-        }, 2800);
+        }, 2500);
       });
     }
 
@@ -2142,40 +2143,81 @@
 
     function navegar(sec, sub = null) {
       toggleSidebarMobile(false);
-      ['secretariaArea', 'professorArea', 'coordenadorArea', 'direcaoArea', 'arquivosArea', 'agendaArea'].forEach(id => {
-        document.getElementById(id)?.classList.add('hidden');
+
+      // 1. Garante que o appShell está visível
+      document.getElementById('appShell')?.classList.remove('hidden');
+
+      // 2. Esconde todas as áreas principais conhecidas
+      const todasAreas = ['secretariaArea', 'professorArea', 'coordenadorArea', 'coordenacaoArea', 'direcaoArea', 'arquivosArea', 'agendaArea'];
+      todasAreas.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.add('hidden');
+          el.style.display = '';
+        }
       });
 
-      const subEfetiva = sub || (sec === 'secretaria' ? 'dashboard' : sec === 'professor' ? 'presencas' : sec === 'coordenacao' ? 'visao' : '');
+      // 3. Define subseção padrão
+      const subEfetiva = sub || (
+        sec === 'secretaria' ? 'dashboard' :
+        sec === 'professor' ? 'presencas' :
+        sec === 'coordenacao' ? 'visao' : ''
+      );
+
+      // 4. Marca item ativo na barra lateral
       document.querySelectorAll('#sidebarNav .nav-item').forEach(b => b.classList.remove('active'));
       const navId = subEfetiva ? `nav-${sec}-${subEfetiva}` : `nav-${sec}`;
       document.getElementById(navId)?.classList.add('active');
 
+      // 5. Exibe o contêiner principal correspondente
       const mapaSec = {
-        secretaria: 'secretariaArea', professor: 'professorArea',
-        coordenacao: 'coordenadorArea', direcao: 'direcaoArea',
-        arquivos: 'arquivosArea', agenda: 'agendaArea'
+        secretaria: ['secretariaArea'],
+        professor: ['professorArea'],
+        coordenacao: ['coordenadorArea', 'coordenacaoArea'],
+        direcao: ['direcaoArea'],
+        arquivos: ['arquivosArea'],
+        agenda: ['agendaArea']
       };
-      document.getElementById(mapaSec[sec])?.classList.remove('hidden');
+
+      const idsAlvo = mapaSec[sec] || [];
+      let areaAberta = null;
+      idsAlvo.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.remove('hidden');
+          el.style.display = 'block';
+          areaAberta = el;
+        }
+      });
+
+      // Garante que nenhum ancestral direto dentro do appShell esteja escondido
+      if (areaAberta) {
+        let pai = areaAberta.parentElement;
+        while (pai && pai.id !== 'appShell' && pai !== document.body) {
+          pai.classList.remove('hidden');
+          pai = pai.parentElement;
+        }
+      }
+
       salvarSessao(sec, subEfetiva);
 
+      // 6. Ativa subseção e carrega dados
       if (sec === 'secretaria') {
+        toggleSecretaria(subEfetiva, null);
         executarSeguro(() => inicializarDadosSecretaria());
-        executarSeguro(() => toggleSecretaria(subEfetiva, null));
       } else if (sec === 'professor') {
+        toggleSection(subEfetiva, null);
         executarSeguro(() => carregarDisciplinasProfessor());
         executarSeguro(() => renderMinhasTurmas());
-        executarSeguro(() => toggleSection(subEfetiva, null));
       } else if (sec === 'coordenacao') {
+        toggleCoordenacao(subEfetiva, null);
         executarSeguro(() => carregarProfessoresAtribuicao());
-        executarSeguro(() => { if (typeof carregarTurmasSelect === 'function') carregarTurmasSelect(); });
         executarSeguro(() => { if (typeof carregarSolicitacaoTurmas === 'function') carregarSolicitacaoTurmas(); });
         executarSeguro(() => { if (typeof carregarDeclaracaoTurmas === 'function') carregarDeclaracaoTurmas(); });
         executarSeguro(() => { if (typeof renderVisaoGeralTurmas === 'function') renderVisaoGeralTurmas(); });
         executarSeguro(() => { if (typeof renderSolicitacoes === 'function') renderSolicitacoes(); });
         executarSeguro(() => { if (typeof carregarFiltrosRelatorios === 'function') carregarFiltrosRelatorios(); });
         executarSeguro(() => atualizarNotificacoes());
-        executarSeguro(() => toggleCoordenacao(subEfetiva, null));
       } else if (sec === 'direcao') {
         executarSeguro(() => { if (typeof renderStatsGerenciais === 'function') renderStatsGerenciais(); });
         executarSeguro(() => { if (typeof carregarTurmasDirecao === 'function') carregarTurmasDirecao(); });
@@ -2188,8 +2230,15 @@
     }
 
     function toggleSection(section, event) {
-      document.querySelectorAll('#professorArea .toggle-section').forEach(el => el.classList.add('hidden'));
-      document.getElementById(`section-${section}`)?.classList.remove('hidden');
+      document.querySelectorAll('#professorArea .toggle-section').forEach(el => {
+        el.classList.add('hidden');
+        el.style.display = '';
+      });
+      const alvo = document.getElementById(`section-${section}`);
+      if (alvo) {
+        alvo.classList.remove('hidden');
+        alvo.style.display = 'block';
+      }
       activeSection = section;
       if (!turmaSelecionada) return;
       if (section === 'presencas') executarSeguro(() => carregarPresenca());
@@ -2200,8 +2249,15 @@
     }
 
     function toggleCoordenacao(section, event) {
-      document.querySelectorAll('#coordenadorArea .section-container').forEach(el => el.classList.add('hidden'));
-      document.getElementById(`coordenacao-${section}`)?.classList.remove('hidden');
+      document.querySelectorAll('#coordenadorArea .section-container, #coordenacaoArea .section-container').forEach(el => {
+        el.classList.add('hidden');
+        el.style.display = '';
+      });
+      const alvo = document.getElementById(`coordenacao-${section}`);
+      if (alvo) {
+        alvo.classList.remove('hidden');
+        alvo.style.display = 'block';
+      }
       activeCoordenacao = section;
       if (section === 'atribuicao') executarSeguro(() => carregarProfessoresAtribuicao());
       if (section === 'receber') {
@@ -2212,8 +2268,15 @@
     }
 
     function toggleSecretaria(section, event) {
-      document.querySelectorAll('#secretariaArea .section-container').forEach(el => el.classList.add('hidden'));
-      document.getElementById(`secretaria-${section}`)?.classList.remove('hidden');
+      document.querySelectorAll('#secretariaArea .section-container').forEach(el => {
+        el.classList.add('hidden');
+        el.style.display = '';
+      });
+      const alvo = document.getElementById(`secretaria-${section}`);
+      if (alvo) {
+        alvo.classList.remove('hidden');
+        alvo.style.display = 'block';
+      }
       if (section === 'dashboard') executarSeguro(() => atualizarDashboardSecretaria());
       if (section === 'alunos') executarSeguro(() => carregarAlunosSecretaria());
       if (section === 'matriculas') executarSeguro(() => carregarMatriculasSecretaria());
@@ -2287,11 +2350,11 @@
       const btnPref = navAlvoId ? document.getElementById(navAlvoId) : null;
       const podeUsarPref = btnPref && !btnPref.classList.contains('hidden');
 
-      navegar(podeUsarPref ? secaoPreferida : secaoPadrao, podeUsarPref ? subPreferida : null);
-
       const finalizarAberturaPainel = () => {
         document.getElementById('loginContainer')?.classList.add('hidden');
         document.getElementById('appShell')?.classList.remove('hidden');
+
+        navegar(podeUsarPref ? secaoPreferida : secaoPadrao, podeUsarPref ? subPreferida : null);
 
         executarSeguro(() => chatInit(currentUser.nome, cargoNorm));
         executarSeguro(() => carregarArquivosEquipe());
