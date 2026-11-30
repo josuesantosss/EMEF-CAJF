@@ -4540,43 +4540,74 @@
  // ==================== [BLOCO 28D] COORDENAÇÃO: SALAS (4 DROPDOWNS) & GESTÃO DE PROFESSORES ====================
     let salasExtrasCoord = new Set();
 
+    function paraListaSegura(val) {
+      if (!val) return [];
+      if (Array.isArray(val)) return val;
+      if (typeof val === 'object') {
+        const res = [];
+        Object.values(val).forEach(v => {
+          if (Array.isArray(v)) res.push(...v);
+          else if (v && typeof v === 'object') res.push(v);
+        });
+        return res;
+      }
+      return [];
+    }
+
     function obterTodasTurmasEscolaOrdenadas() {
       const setTurmas = new Set();
 
       // Salas recém-cadastradas na sessão atual
       salasExtrasCoord.forEach(t => { if (t) setTurmas.add(t); });
 
-      // 1) db.turmas
-      Object.keys(db.turmas || {}).forEach(t => {
-        const norm = normalizarTurma(t);
-        if (norm && norm !== 'SEM TURMA') setTurmas.add(norm);
-      });
+      // 1) Chaves de db.turmas
+      if (typeof db !== 'undefined' && db?.turmas && typeof db.turmas === 'object') {
+        Object.keys(db.turmas).forEach(t => {
+          const norm = normalizarTurma(t);
+          if (norm && norm !== 'SEM TURMA') setTurmas.add(norm);
+        });
+      }
 
-      // 2) escolaData.turmas e escolaData.alunos
-      (escolaData.turmas || []).forEach(t => {
-        const nome = typeof t === 'string' ? t : (t?.turma || t?.nome || t?.Turma || t?.Nome || t?.Sala || '');
-        const norm = normalizarTurma(nome);
-        if (norm && norm !== 'SEM TURMA') setTurmas.add(norm);
-      });
-      (escolaData.alunos || []).forEach(a => {
-        const nome = a?.turma || a?.Turma || a?.Sala || a?.Ano_Turma || '';
-        const norm = normalizarTurma(nome);
-        if (norm && norm !== 'SEM TURMA') setTurmas.add(norm);
-      });
+      // 2) Chaves e itens de escolaData.turmas e escolaData.alunos (sejam Array ou Objeto por turma)
+      if (typeof escolaData !== 'undefined' && escolaData) {
+        if (escolaData.turmas && typeof escolaData.turmas === 'object' && !Array.isArray(escolaData.turmas)) {
+          Object.keys(escolaData.turmas).forEach(k => {
+            const norm = normalizarTurma(k);
+            if (norm && norm !== 'SEM TURMA') setTurmas.add(norm);
+          });
+        }
+        paraListaSegura(escolaData.turmas).forEach(t => {
+          const nome = typeof t === 'string' ? t : (t?.turma || t?.nome || t?.Turma || t?.Nome || t?.Sala || '');
+          const norm = normalizarTurma(nome);
+          if (norm && norm !== 'SEM TURMA') setTurmas.add(norm);
+        });
+
+        if (escolaData.alunos && typeof escolaData.alunos === 'object' && !Array.isArray(escolaData.alunos)) {
+          Object.keys(escolaData.alunos).forEach(k => {
+            const norm = normalizarTurma(k);
+            if (norm && norm !== 'SEM TURMA') setTurmas.add(norm);
+          });
+        }
+        paraListaSegura(escolaData.alunos).forEach(a => {
+          const nome = a?.turma || a?.Turma || a?.Sala || a?.Ano_Turma || '';
+          const norm = normalizarTurma(nome);
+          if (norm && norm !== 'SEM TURMA') setTurmas.add(norm);
+        });
+      }
 
       // 3) dadosPlanilha (abas brutas)
       if (typeof dadosPlanilha !== 'undefined' && dadosPlanilha) {
-        (dadosPlanilha.turmas || []).forEach(r => {
-          const nome = r?.Turma || r?.turma || r?.Nome || r?.nome || r?.Sala || Object.values(r || {})[0] || '';
+        paraListaSegura(dadosPlanilha.turmas).forEach(r => {
+          const nome = typeof r === 'string' ? r : (r?.Turma || r?.turma || r?.Nome || r?.nome || r?.Sala || Object.values(r || {})[0] || '');
           const norm = normalizarTurma(nome);
           if (norm && norm !== 'SEM TURMA' && !/^ID/i.test(norm)) setTurmas.add(norm);
         });
-        (dadosPlanilha.alunos || []).forEach(r => {
+        paraListaSegura(dadosPlanilha.alunos).forEach(r => {
           const nome = r?.Turma || r?.turma || r?.Sala || r?.Ano || '';
           const norm = normalizarTurma(nome);
           if (norm && norm !== 'SEM TURMA') setTurmas.add(norm);
         });
-        (dadosPlanilha.atribuicoes || []).forEach(r => {
+        paraListaSegura(dadosPlanilha.atribuicoes).forEach(r => {
           const nome = r?.Turma || r?.turma || '';
           const norm = normalizarTurma(nome);
           if (norm && norm !== 'SEM TURMA') setTurmas.add(norm);
@@ -4613,9 +4644,9 @@
     function obterListaCompletaProfessoresEscola() {
       const mapa = new Map();
 
-      // Lê da aba PROFESSORES bruta (aceita qualquer variação de cabeçalho)
-      if (typeof dadosPlanilha !== 'undefined' && Array.isArray(dadosPlanilha.professores)) {
-        dadosPlanilha.professores.forEach((r, idx) => {
+      // Lê da aba PROFESSORES bruta
+      if (typeof dadosPlanilha !== 'undefined' && dadosPlanilha) {
+        paraListaSegura(dadosPlanilha.professores).forEach((r, idx) => {
           const nome = String(
             r.Nome_Professor || r.Nome || r.Professor || r.nome_professor || r.nome || r.professor || ''
           ).trim().toUpperCase();
@@ -4645,33 +4676,35 @@
       }
 
       // Complementa com escolaData.professores
-      (escolaData.professores || []).forEach((p, idx) => {
-        const nome = String(p.nome || '').trim().toUpperCase();
-        if (!nome) return;
-        if ((p.status || 'ATIVO').toUpperCase() !== 'ATIVO') return;
-        const chave = normalizarNome(nome);
-        if (!mapa.has(chave)) {
-          const tipo = String(p.tipo || 'Regente').trim();
-          mapa.set(chave, {
-            id: String(p.id || `PROF_ED_${idx + 1}`).trim(),
-            nome,
-            tipo,
-            categoria: normalizarCategoriaProfessorCoord(tipo),
-            vinculo: String(p.vinculo || '').trim(),
-            etnia: String(p.etnia || '').trim(),
-            telefone: String(p.telefone || '').trim(),
-            email: String(p.email || '').trim()
-          });
-        }
-      });
+      if (typeof escolaData !== 'undefined' && escolaData) {
+        paraListaSegura(escolaData.professores).forEach((p, idx) => {
+          const nome = String(p.nome || p.Nome_Professor || p.Nome || '').trim().toUpperCase();
+          if (!nome) return;
+          if ((p.status || 'ATIVO').toUpperCase() !== 'ATIVO') return;
+          const chave = normalizarNome(nome);
+          if (!mapa.has(chave)) {
+            const tipo = String(p.tipo || p.Tipo || 'Regente').trim();
+            mapa.set(chave, {
+              id: String(p.id || p.ID_Professor || `PROF_ED_${idx + 1}`).trim(),
+              nome,
+              tipo,
+              categoria: normalizarCategoriaProfessorCoord(tipo),
+              vinculo: String(p.vinculo || '').trim(),
+              etnia: String(p.etnia || '').trim(),
+              telefone: String(p.telefone || '').trim(),
+              email: String(p.email || '').trim()
+            });
+          }
+        });
+      }
 
       return Array.from(mapa.values()).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     }
 
     function obterAtribuicoesAtuaisPlanilha() {
       const lista = [];
-      if (typeof dadosPlanilha !== 'undefined' && Array.isArray(dadosPlanilha.atribuicoes)) {
-        dadosPlanilha.atribuicoes.forEach(r => {
+      if (typeof dadosPlanilha !== 'undefined' && dadosPlanilha) {
+        paraListaSegura(dadosPlanilha.atribuicoes).forEach(r => {
           const turma = normalizarTurma(r.Turma || r.turma || '');
           const nomeProf = String(r.Nome_Professor || r.Professor || r.nome_professor || '').trim().toUpperCase();
           const idProf = String(r.ID_Professor || r.id_professor || '').trim();
@@ -4726,7 +4759,7 @@
       };
 
       const cards = todasSalas.map(sala => {
-        const qtdAlunos = (db.turmas?.[sala] || []).length;
+        const qtdAlunos = Array.isArray(db?.turmas?.[sala]) ? db.turmas[sala].length : 0;
         const atribsSala = atribuicoes.filter(a => a.turma === sala);
 
         const atribRegente = atribsSala.find(a => a.categoria === 'REGENTE');
@@ -4824,7 +4857,6 @@
       if (!db.turmas) db.turmas = {};
       if (!db.turmas[salaNorm]) db.turmas[salaNorm] = [];
 
-      // Também registra na planilha (aba TURMAS, se existir) para persistir mesmo antes de atribuir
       try {
         await enviarParaGAS('cadastrarSalaCoord', { turma: salaNorm, periodo });
       } catch (err) {}
