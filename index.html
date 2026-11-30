@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="app-version" content="v3.1">
+  <meta name="app-version" content="v3.2">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
@@ -258,6 +258,7 @@
         </button>
         <button onclick="navegar('professor','relatorios')" id="nav-professor-relatorios" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
           <i class="fa-solid fa-file-pen w-5 text-center"></i> Relatórios
+          <span id="notificacaoRelatoriosProfSidebar" class="hidden ml-auto bg-amber-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full pulse-unread">0</span>
         </button>
 
         <!-- COORDENAÇÃO -->
@@ -272,7 +273,7 @@
         </button>
         <button onclick="navegar('coordenacao','receber')" id="nav-coordenacao-receber" data-roles="coordenacao" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
           <i class="fa-solid fa-inbox w-5 text-center"></i> Receber Relatórios
-          <span id="notificacaoRelatoriosSidebar" class="hidden ml-auto bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
+          <span id="notificacaoRelatoriosSidebar" class="hidden ml-auto bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full pulse-unread">0</span>
         </button>
         <button onclick="navegar('coordenacao','declaracao')" id="nav-coordenacao-declaracao" data-roles="coordenacao" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
           <i class="fa-solid fa-scroll w-5 text-center"></i> Declaração Frequência
@@ -287,11 +288,11 @@
         <div class="my-2 border-t border-white/10"></div>
         <button onclick="navegar('agenda')" id="nav-agenda" data-roles="direcao,vice-direcao,secretaria,coordenacao,professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
           <i class="fa-solid fa-calendar-days w-5 text-center"></i> Agenda Escolar
-          <span id="agendaNovosBadge" class="hidden ml-auto bg-emerald-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
+          <span id="agendaNovosBadge" class="hidden ml-auto bg-emerald-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full pulse-unread">0</span>
         </button>
         <button onclick="navegar('arquivos')" id="nav-arquivos" data-roles="direcao,vice-direcao,secretaria,coordenacao,professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
           <i class="fa-solid fa-paperclip w-5 text-center"></i> Envio de Arquivos
-          <span id="arquivosNovosBadge" class="hidden ml-auto bg-indigo-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
+          <span id="arquivosNovosBadge" class="hidden ml-auto bg-indigo-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full pulse-unread">0</span>
         </button>
       </nav>
 
@@ -1324,7 +1325,7 @@
     let relatoriosVisualizados = new Set();
     let relatoriosNaoVisualizados = new Set();
 
-    // ==================== [BLOCO 18] RELATÓRIOS VISUALIZADOS, NOTAS & GAS ====================
+// ==================== [BLOCO 18] RELATÓRIOS VISUALIZADOS, NOTAS & GAS ====================
     function marcarRelatorioComoVisualizado(idRelatorio) {
       relatoriosVisualizados.add(idRelatorio);
       relatoriosNaoVisualizados.delete(idRelatorio);
@@ -1367,15 +1368,37 @@
       });
     }
 
+    function contarSolicitacoesPendentesProfessor() {
+      if (!currentUser.cargo || !currentUser.cargo.startsWith('professor')) return 0;
+      const eu = normalizarNome(currentUser.nome);
+      const minhasTurmasNorm = (currentUser.turmas || []).map(t => normalizarTurma(typeof t === 'string' ? t : (t?.turma || t?.nome || '')));
+      const solicitacoes = db.solicitacoes || db.solicitacoesRelatorios || dadosPlanilha.solicitacoes || [];
+      return solicitacoes.filter(s => {
+        const status = String(s.status || s.Status || 'PENDENTE').toUpperCase().trim();
+        if (status === 'CONCLUIDO' || status === 'CONCLUÍDO' || status === 'ENVIADO') return false;
+        const profSol = normalizarNome(s.professor || s.Professor || '');
+        const turmaSol = normalizarTurma(s.turma || s.Turma || '');
+        return (profSol && profSol === eu) || (!profSol && minhasTurmasNorm.includes(turmaSol));
+      }).length;
+    }
+
     function atualizarNotificacoes() {
-      const count = relatoriosNaoVisualizados.size;
+      const countCoord = relatoriosNaoVisualizados.size;
       ['notificacaoRelatorios', 'notificacaoRelatoriosBadge', 'notificacaoRelatoriosSidebar'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
-        if (count > 0) { el.textContent = count; el.classList.remove('hidden'); }
+        if (countCoord > 0) { el.textContent = countCoord > 99 ? '99+' : countCoord; el.classList.remove('hidden'); }
         else el.classList.add('hidden');
       });
-      renderNotificacoesPainel();
+
+      const countProf = contarSolicitacoesPendentesProfessor();
+      const elProf = document.getElementById('notificacaoRelatoriosProfSidebar');
+      if (elProf) {
+        if (countProf > 0) { elProf.textContent = countProf > 99 ? '99+' : countProf; elProf.classList.remove('hidden'); }
+        else elProf.classList.add('hidden');
+      }
+
+      if (typeof renderNotificacoesPainel === 'function') renderNotificacoesPainel();
     }
 
     function getProfessorDisciplina(tipo) {
@@ -1437,7 +1460,6 @@
         return { success: false, error: error.message };
       }
     }
-
 
   
     // ==================== [BLOCO 19] CARREGAMENTO DA PLANILHA (GVIZ) ====================
@@ -2728,8 +2750,26 @@
     let arquivoEquipeSelecionado = null;
     let arquivosConhecidosIds = new Set();
     let arquivosNaoVistosCount = 0;
+    let arquivosNovosLista = [];
     let primeiroCarregamentoArquivos = true;
     let ultimoUsuarioArquivos = '';
+
+    function getChaveStorageArquivos(eu) {
+      return `emefAureliano.arquivosVistos.${eu}`;
+    }
+
+    function carregarArquivosVistosStorage(eu) {
+      try {
+        const raw = localStorage.getItem(getChaveStorageArquivos(eu));
+        return raw ? new Set(JSON.parse(raw)) : null;
+      } catch { return null; }
+    }
+
+    function salvarArquivosVistosStorage(eu, setIds) {
+      try {
+        localStorage.setItem(getChaveStorageArquivos(eu), JSON.stringify([...setIds].slice(-300)));
+      } catch {}
+    }
 
     function getListaEquipe() {
       const fixos = [
@@ -2754,21 +2794,12 @@
       const profsAtivos = (escolaData.professores || [])
         .filter(p => p.status === 'ATIVO' && normalizarNome(p.nome) !== eu);
 
-      if (codigoGrupo === '__TODOS__') {
-        return getListaEquipe().map(u => u.nome);
-      }
-      if (codigoGrupo === '__TODOS_PROFESSORES__') {
-        return profsAtivos.map(p => p.nome);
-      }
-      if (codigoGrupo === '__APENAS_REGENTES__') {
-        return profsAtivos.filter(p => !isProfessorEspecialista(p.tipo)).map(p => p.nome);
-      }
-      if (codigoGrupo === '__APENAS_ESPECIALISTAS__') {
-        return profsAtivos.filter(p => isProfessorEspecialista(p.tipo)).map(p => p.nome);
-      }
+      if (codigoGrupo === '__TODOS__') return getListaEquipe().map(u => u.nome);
+      if (codigoGrupo === '__TODOS_PROFESSORES__') return profsAtivos.map(p => p.nome);
+      if (codigoGrupo === '__APENAS_REGENTES__') return profsAtivos.filter(p => !isProfessorEspecialista(p.tipo)).map(p => p.nome);
+      if (codigoGrupo === '__APENAS_ESPECIALISTAS__') return profsAtivos.filter(p => isProfessorEspecialista(p.tipo)).map(p => p.nome);
       if (codigoGrupo === '__APENAS_GESTAO__') {
-        return ['DIREÇÃO', 'VICE-DIREÇÃO', 'COORDENAÇÃO PEDAGÓGICA']
-          .filter(nome => normalizarNome(nome) !== eu);
+        return ['DIREÇÃO', 'VICE-DIREÇÃO', 'COORDENAÇÃO PEDAGÓGICA'].filter(nome => normalizarNome(nome) !== eu);
       }
       return [codigoGrupo];
     }
@@ -2894,13 +2925,29 @@
 
     function atualizarBadgeArquivos(qtd) {
       const b = document.getElementById('arquivosNovosBadge');
-      if (!b) return;
-      if (qtd > 0) {
-        b.textContent = qtd > 99 ? '99+' : qtd;
-        b.classList.remove('hidden');
-      } else {
-        b.classList.add('hidden');
+      if (b) {
+        if (qtd > 0) {
+          b.textContent = qtd > 99 ? '99+' : qtd;
+          b.classList.remove('hidden');
+        } else {
+          b.classList.add('hidden');
+        }
       }
+      if (typeof renderNotificacoesPainel === 'function') renderNotificacoesPainel();
+    }
+
+    function marcarTodosArquivosComoVistos(recebidos = null) {
+      const eu = normalizarNome(currentUser.nome);
+      if (!eu) return;
+      const lista = recebidos || (db.arquivosEquipe || []).filter(a => normalizarNome(a.destinatario) === eu || a.destinatario === 'TODOS');
+      lista.forEach(a => {
+        const chave = a.id || `${a.remetente}_${a.nome}_${a.data}`;
+        arquivosConhecidosIds.add(chave);
+      });
+      salvarArquivosVistosStorage(eu, arquivosConhecidosIds);
+      arquivosNaoVistosCount = 0;
+      arquivosNovosLista = [];
+      atualizarBadgeArquivos(0);
     }
 
     function verificarNovosArquivosPopup(recebidos) {
@@ -2908,29 +2955,39 @@
       if (!eu) return;
 
       if (ultimoUsuarioArquivos !== eu) {
-        arquivosConhecidosIds.clear();
+        const salvos = carregarArquivosVistosStorage(eu);
+        arquivosConhecidosIds = salvos || new Set();
         arquivosNaoVistosCount = 0;
-        primeiroCarregamentoArquivos = true;
+        arquivosNovosLista = [];
+        primeiroCarregamentoArquivos = (salvos === null);
         ultimoUsuarioArquivos = eu;
         atualizarBadgeArquivos(0);
       }
 
       const naTelaArquivos = !document.getElementById('arquivosArea')?.classList.contains('hidden');
-      if (naTelaArquivos && arquivosNaoVistosCount > 0) {
-        arquivosNaoVistosCount = 0;
-        atualizarBadgeArquivos(0);
+      if (naTelaArquivos) {
+        marcarTodosArquivosComoVistos(recebidos);
+        primeiroCarregamentoArquivos = false;
+        return;
       }
 
+      let mudou = false;
       recebidos.forEach(a => {
         const chave = a.id || `${a.remetente}_${a.nome}_${a.data}`;
-        if (!arquivosConhecidosIds.has(chave)) {
+        const ehMeuProprioEnvio = normalizarNome(a.remetente) === eu;
+
+        if (primeiroCarregamentoArquivos) {
           arquivosConhecidosIds.add(chave);
-          const ehMeuProprioEnvio = normalizarNome(a.remetente) === eu;
-          if (!primeiroCarregamentoArquivos && !ehMeuProprioEnvio) {
-            if (!naTelaArquivos) {
-              arquivosNaoVistosCount++;
-              atualizarBadgeArquivos(arquivosNaoVistosCount);
-            }
+          return;
+        }
+
+        if (!arquivosConhecidosIds.has(chave) && !ehMeuProprioEnvio) {
+          const jaNaLista = arquivosNovosLista.some(x => x.chave === chave);
+          if (!jaNaLista) {
+            arquivosNovosLista.push({ chave, ...a });
+            arquivosNaoVistosCount = arquivosNovosLista.length;
+            mudou = true;
+
             mostrarPopupNotificacao({
               popupDomId: 'popup_arq_' + chave.replace(/[^a-zA-Z0-9_]/g, ''),
               tipo: 'arquivo',
@@ -2939,15 +2996,19 @@
               descricao: `${a.nome}${a.mensagem ? ' — ' + a.mensagem : ''}`,
               data: `${a.data || getDataAtualFormatada()} • Clique para abrir`
             }, () => {
-              arquivosNaoVistosCount = 0;
-              atualizarBadgeArquivos(0);
+              marcarTodosArquivosComoVistos(recebidos);
               navegar('arquivos');
             });
           }
         }
       });
 
-      primeiroCarregamentoArquivos = false;
+      if (primeiroCarregamentoArquivos) {
+        salvarArquivosVistosStorage(eu, arquivosConhecidosIds);
+        primeiroCarregamentoArquivos = false;
+      }
+
+      if (mudou) atualizarBadgeArquivos(arquivosNaoVistosCount);
     }
 
     function carregarArquivosEquipe() {
@@ -2983,12 +3044,30 @@
       eventos: [],
       visao: window.innerWidth < 720 ? 'lista' : 'mes',
       ano: new Date().getFullYear(),
-      mes: new Date().getMonth(), // 0-11
-      assinaturas: {}, // { id: atualizadoEm }
+      mes: new Date().getMonth(),
+      assinaturas: {},
+      novosEventos: [],
       novosCount: 0,
       primeiroCarregamento: true,
       ultimoUsuario: ''
     };
+
+    function getChaveStorageAgenda(eu) {
+      return `emefAureliano.agendaVistos.${eu}`;
+    }
+
+    function carregarAgendaVistaStorage(eu) {
+      try {
+        const raw = localStorage.getItem(getChaveStorageAgenda(eu));
+        return raw ? JSON.parse(raw) : null;
+      } catch { return null; }
+    }
+
+    function salvarAgendaVistaStorage(eu, mapa) {
+      try {
+        localStorage.setItem(getChaveStorageAgenda(eu), JSON.stringify(mapa));
+      } catch {}
+    }
 
     function usuarioPodeEditarAgenda() {
       return ['direcao', 'vice-direcao', 'coordenacao', 'secretaria'].includes(currentUser.cargo);
@@ -2998,10 +3077,8 @@
       if (!valor) return '';
       const s = String(valor).trim();
       if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-      // DD/MM/YYYY
       const mBR = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
       if (mBR) return `${mBR[3]}-${mBR[2]}-${mBR[1]}`;
-      // Date(YYYY,M,D) do Google Sheets
       const mGviz = s.match(/^Date\((\d{4}),(\d{1,2}),(\d{1,2})/);
       if (mGviz) {
         const y = mGviz[1];
@@ -3010,9 +3087,7 @@
         return `${y}-${m}-${d}`;
       }
       const dObj = new Date(s);
-      if (!isNaN(dObj.getTime())) {
-        return dObj.toISOString().split('T')[0];
-      }
+      if (!isNaN(dObj.getTime())) return dObj.toISOString().split('T')[0];
       return '';
     }
 
@@ -3063,9 +3138,24 @@
 
     function atualizarBadgeAgenda(qtd) {
       const b = document.getElementById('agendaNovosBadge');
-      if (!b) return;
-      if (qtd > 0) { b.textContent = qtd > 99 ? '99+' : qtd; b.classList.remove('hidden'); }
-      else b.classList.add('hidden');
+      if (b) {
+        if (qtd > 0) { b.textContent = qtd > 99 ? '99+' : qtd; b.classList.remove('hidden'); }
+        else b.classList.add('hidden');
+      }
+      if (typeof renderNotificacoesPainel === 'function') renderNotificacoesPainel();
+    }
+
+    function marcarTodosEventosAgendaComoVistos(eventosVisiveis = null) {
+      const eu = normalizarNome(currentUser.nome);
+      if (!eu) return;
+      const lista = eventosVisiveis || AGENDA_STATE.eventos.filter(usuarioPodeVerEventoAgenda);
+      lista.forEach(ev => {
+        AGENDA_STATE.assinaturas[ev.id] = `${ev.titulo}|${ev.data}|${ev.horaInicio}|${ev.atualizadoEm}`;
+      });
+      salvarAgendaVistaStorage(eu, AGENDA_STATE.assinaturas);
+      AGENDA_STATE.novosEventos = [];
+      AGENDA_STATE.novosCount = 0;
+      atualizarBadgeAgenda(0);
     }
 
     function verificarNovosEventosAgendaPopup(eventosVisiveis) {
@@ -3073,30 +3163,45 @@
       if (!eu) return;
 
       if (AGENDA_STATE.ultimoUsuario !== eu) {
-        AGENDA_STATE.assinaturas = {};
+        const salvos = carregarAgendaVistaStorage(eu);
+        AGENDA_STATE.assinaturas = salvos || {};
+        AGENDA_STATE.novosEventos = [];
         AGENDA_STATE.novosCount = 0;
-        AGENDA_STATE.primeiroCarregamento = true;
+        AGENDA_STATE.primeiroCarregamento = (salvos === null);
         AGENDA_STATE.ultimoUsuario = eu;
         atualizarBadgeAgenda(0);
       }
 
       const naTelaAgenda = !document.getElementById('agendaArea')?.classList.contains('hidden');
-      if (naTelaAgenda && AGENDA_STATE.novosCount > 0) {
-        AGENDA_STATE.novosCount = 0;
-        atualizarBadgeAgenda(0);
+      if (naTelaAgenda) {
+        marcarTodosEventosAgendaComoVistos(eventosVisiveis);
+        AGENDA_STATE.primeiroCarregamento = false;
+        return;
       }
 
+      let mudou = false;
       eventosVisiveis.forEach(ev => {
         const assinaturaAtual = `${ev.titulo}|${ev.data}|${ev.horaInicio}|${ev.atualizadoEm}`;
         const anterior = AGENDA_STATE.assinaturas[ev.id];
+        const ehMeuProprio = normalizarNome(ev.criadoPor) === eu;
 
-        if (!AGENDA_STATE.primeiroCarregamento && anterior !== assinaturaAtual) {
-          const ehMeuProprio = normalizarNome(ev.criadoPor) === eu;
-          if (!ehMeuProprio) {
-            if (!naTelaAgenda) {
-              AGENDA_STATE.novosCount++;
-              atualizarBadgeAgenda(AGENDA_STATE.novosCount);
-            }
+        if (AGENDA_STATE.primeiroCarregamento) {
+          AGENDA_STATE.assinaturas[ev.id] = assinaturaAtual;
+          return;
+        }
+
+        if (anterior !== assinaturaAtual && !ehMeuProprio) {
+          const idxExistente = AGENDA_STATE.novosEventos.findIndex(x => x.id === ev.id);
+          const jaNotificadoMesmaVersao = idxExistente >= 0 && AGENDA_STATE.novosEventos[idxExistente]._assinatura === assinaturaAtual;
+
+          if (!jaNotificadoMesmaVersao) {
+            const itemNotif = { ...ev, _assinatura: assinaturaAtual, _atualizado: Boolean(anterior) };
+            if (idxExistente >= 0) AGENDA_STATE.novosEventos[idxExistente] = itemNotif;
+            else AGENDA_STATE.novosEventos.push(itemNotif);
+
+            AGENDA_STATE.novosCount = AGENDA_STATE.novosEventos.length;
+            mudou = true;
+
             const cat = AGENDA_CATEGORIAS[ev.categoria] || AGENDA_CATEGORIAS.EVENTO;
             mostrarPopupNotificacao({
               popupDomId: 'popup_agenda_' + String(ev.id).replace(/[^a-zA-Z0-9_]/g, ''),
@@ -3106,17 +3211,20 @@
               descricao: `${ev.titulo} — ${formatarDataISOParaBR(ev.data)}${ev.horaInicio ? ' às ' + ev.horaInicio : ''}`,
               data: `Por ${ev.criadoPor || 'Gestão'} • Clique para ver`
             }, () => {
-              AGENDA_STATE.novosCount = 0;
-              atualizarBadgeAgenda(0);
+              marcarTodosEventosAgendaComoVistos(eventosVisiveis);
               navegar('agenda');
               setTimeout(() => abrirDetalhesEventoAgenda(ev.id), 150);
             });
           }
         }
-        AGENDA_STATE.assinaturas[ev.id] = assinaturaAtual;
       });
 
-      AGENDA_STATE.primeiroCarregamento = false;
+      if (AGENDA_STATE.primeiroCarregamento) {
+        salvarAgendaVistaStorage(eu, AGENDA_STATE.assinaturas);
+        AGENDA_STATE.primeiroCarregamento = false;
+      }
+
+      if (mudou) atualizarBadgeAgenda(AGENDA_STATE.novosCount);
     }
 
     async function atualizarAgendaDoServidor(mostrarAviso = false) {
@@ -3150,8 +3258,7 @@
     }
 
     function abrirSecaoAgenda() {
-      AGENDA_STATE.novosCount = 0;
-      atualizarBadgeAgenda(0);
+      marcarTodosEventosAgendaComoVistos();
       document.getElementById('btnNovoEventoAgenda')?.classList.toggle('hidden', !usuarioPodeEditarAgenda());
       popularSelectPublicoAgenda();
       mudarVisaoAgenda(AGENDA_STATE.visao);
@@ -3811,21 +3918,78 @@
     }
 
     function toggleNotifPanel() { document.getElementById('notifPanel').classList.toggle('hidden'); renderNotificacoesPainel(); }
-    function limparNotificacoesPainel() { carregarDadosPlanilha(); }
+    function limparNotificacoesPainel() {
+      carregarDadosPlanilha();
+      if (typeof atualizarAgendaDoServidor === 'function') atualizarAgendaDoServidor(false);
+    }
 
     function renderNotificacoesPainel() {
       const totalChat = CHAT.contatos.reduce((s, c) => s + (c.naoLidas || 0), 0);
-      const totalRel = currentUser.cargo === 'coordenacao' ? relatoriosNaoVisualizados.size : 0;
-      const tot = totalChat + totalRel;
+      const totalRelCoord = currentUser.cargo === 'coordenacao' ? relatoriosNaoVisualizados.size : 0;
+      const totalRelProf = typeof contarSolicitacoesPendentesProfessor === 'function' ? contarSolicitacoesPendentesProfessor() : 0;
+      const totalAgenda = typeof AGENDA_STATE !== 'undefined' ? (AGENDA_STATE.novosCount || 0) : 0;
+      const totalArquivos = typeof arquivosNaoVistosCount !== 'undefined' ? (arquivosNaoVistosCount || 0) : 0;
+
+      const tot = totalChat + totalRelCoord + totalRelProf + totalAgenda + totalArquivos;
       const b = document.getElementById('notifBadge');
-      if (b) { if (tot > 0) { b.textContent = tot; b.classList.remove('hidden'); } else b.classList.add('hidden'); }
+      if (b) {
+        if (tot > 0) { b.textContent = tot > 99 ? '99+' : tot; b.classList.remove('hidden'); }
+        else b.classList.add('hidden');
+      }
+
       const list = document.getElementById('notifList');
       if (!list) return;
       let html = '';
-      if (totalRel > 0) html += `<div onclick="navegar('coordenacao','receber');document.getElementById('notifPanel').classList.add('hidden')" class="p-3 text-xs bg-amber-50 cursor-pointer"><b>📋 ${totalRel} novo(s) relatório(s)</b><div class="text-slate-600">Clique para visualizar na Coordenação</div></div>`;
+
+      // 1. Agenda Escolar
+      if (totalAgenda > 0) {
+        (AGENDA_STATE.novosEventos || []).slice(-5).reverse().forEach(ev => {
+          html += `<div onclick="document.getElementById('notifPanel').classList.add('hidden');marcarTodosEventosAgendaComoVistos();navegar('agenda');setTimeout(()=>abrirDetalhesEventoAgenda('${ev.id}'),150)"
+                        class="p-3 text-xs bg-emerald-50 hover:bg-emerald-100 border-b cursor-pointer transition">
+            <b>📅 ${ev._atualizado ? 'Agenda atualizada' : 'Novo evento na Agenda'}</b>
+            <div class="text-slate-700 font-semibold truncate">${escapeHtml(ev.titulo)}</div>
+            <div class="text-slate-500 text-[11px]">${formatarDataISOParaBR(ev.data)}${ev.horaInicio ? ' às ' + ev.horaInicio : ''} • Por ${escapeHtml(ev.criadoPor || 'Gestão')}</div>
+          </div>`;
+        });
+      }
+
+      // 2. Envio de Arquivos
+      if (totalArquivos > 0) {
+        (arquivosNovosLista || []).slice(-5).reverse().forEach(a => {
+          html += `<div onclick="document.getElementById('notifPanel').classList.add('hidden');marcarTodosArquivosComoVistos();navegar('arquivos')"
+                        class="p-3 text-xs bg-blue-50 hover:bg-blue-100 border-b cursor-pointer transition">
+            <b>📎 Novo arquivo de ${escapeHtml(a.remetente)}</b>
+            <div class="text-slate-700 truncate">${escapeHtml(a.nome)}</div>
+            <div class="text-slate-500 text-[11px]">${escapeHtml(a.data || '')} • Clique para abrir</div>
+          </div>`;
+        });
+      }
+
+      // 3. Relatórios (Coordenação e Professor)
+      if (totalRelCoord > 0) {
+        html += `<div onclick="navegar('coordenacao','receber');document.getElementById('notifPanel').classList.add('hidden')"
+                      class="p-3 text-xs bg-amber-50 hover:bg-amber-100 border-b cursor-pointer transition">
+          <b>📋 ${totalRelCoord} novo(s) relatório(s) recebido(s)</b>
+          <div class="text-slate-600">Clique para visualizar na Coordenação</div>
+        </div>`;
+      }
+      if (totalRelProf > 0) {
+        html += `<div onclick="navegar('professor','relatorios');document.getElementById('notifPanel').classList.add('hidden')"
+                      class="p-3 text-xs bg-amber-50 hover:bg-amber-100 border-b cursor-pointer transition">
+          <b>📝 ${totalRelProf} relatório(s) pendente(s)</b>
+          <div class="text-slate-600">Solicitação da Coordenação • Clique para preencher</div>
+        </div>`;
+      }
+
+      // 4. Chat Interno
       CHAT.contatos.filter(c => c.naoLidas > 0).forEach(c => {
-        html += `<div onclick="document.getElementById('notifPanel').classList.add('hidden');if(!CHAT.aberto)chatToggle();chatAbrirContato('${c.nome.replace(/'/g,"\\'")}','${escapeHtml(c.cargo)}')" class="p-3 text-xs bg-indigo-50 cursor-pointer"><b>📩 ${escapeHtml(c.nome)}</b><div class="text-slate-600">${c.naoLidas} nova(s) mensagem(ns)</div></div>`;
+        html += `<div onclick="document.getElementById('notifPanel').classList.add('hidden');if(!CHAT.aberto)chatToggle();chatAbrirContato('${c.nome.replace(/'/g,"\\'")}','${escapeHtml(c.cargo)}')"
+                      class="p-3 text-xs bg-indigo-50 hover:bg-indigo-100 border-b cursor-pointer transition">
+          <b>📩 ${escapeHtml(c.nome)}</b>
+          <div class="text-slate-600">${c.naoLidas} nova(s) mensagem(ns)</div>
+        </div>`;
       });
+
       list.innerHTML = html || '<div class="p-6 text-center text-xs text-slate-400">Nenhuma notificação pendente.</div>';
     }
     
