@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="app-version" content="v3.2">
+  <meta name="app-version" content="v3.3">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
@@ -3451,7 +3451,7 @@
       box.innerHTML = html;
     }
 
-    function gerarLinkGoogleAgenda(ev) {
+function gerarLinkGoogleAgenda(ev) {
       const dataLimpa = ev.data.replace(/-/g, '');
       let datesParam = '';
       if (ev.horaInicio) {
@@ -3467,6 +3467,7 @@
         action: 'TEMPLATE',
         text: `[EMEF Aureliano] ${ev.titulo}`,
         dates: datesParam,
+        ctz: 'America/Sao_Paulo',
         details: `${ev.descricao || ''}\n\nPúblico: ${formatarPublicoAlvoLabel(ev.publico)}\nRegistrado por: ${ev.criadoPor || 'Gestão'}`,
         location: ev.local || 'EMEF Cel. Aureliano Junqueira Franco'
       });
