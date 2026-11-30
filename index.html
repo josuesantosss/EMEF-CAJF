@@ -820,7 +820,7 @@
           </div>
         </section>
 
-    <!-- ==================== [BLOCO 12B] SEÇÃO 6: AGENDA ESCOLAR COMPARTILHADA & MODAIS ==================== -->
+<!-- ==================== [BLOCO 12B] SEÇÃO 6: AGENDA ESCOLAR COMPARTILHADA + ASSISTENTE IA ==================== -->
         <style>
           .popup-notif.tipo-agenda { border-left-color: #10b981; }
           .agenda-cell { min-height: 92px; transition: background-color 0.15s; }
@@ -840,10 +840,57 @@
               <button onclick="atualizarAgendaDoServidor(true)" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3.5 py-2 rounded-lg text-xs font-semibold">
                 🔄 Atualizar
               </button>
+              <button id="btnToggleAgendaIA" onclick="togglePainelAgendaIA()" class="hidden bg-gradient-to-r from-violet-600 to-indigo-600 hover:opacity-95 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-sm transition">
+                <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Assistente IA
+              </button>
               <button id="btnNovoEventoAgenda" onclick="abrirModalNovoEventoAgenda()" class="hidden bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-sm transition">
                 <i class="fa-solid fa-plus mr-1"></i> Novo Compromisso
               </button>
             </div>
+          </div>
+
+          <!-- PAINEL DO ASSISTENTE IA (EXCLUSIVO GESTÃO: COORDENAÇÃO, SECRETARIA, VICE E DIREÇÃO) -->
+          <div id="agendaIAPanel" class="hidden bg-gradient-to-br from-violet-50 via-white to-indigo-50 border-2 border-violet-200 rounded-2xl p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap justify-between items-start gap-2">
+              <div>
+                <h3 class="font-bold text-violet-900 text-sm sm:text-base flex items-center gap-2">
+                  <span>✨ Assistente IA da Agenda</span>
+                  <span class="px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 text-[10px] font-bold uppercase">Gestão</span>
+                </h3>
+                <p class="text-xs text-slate-600 mt-0.5">Descreva os compromissos, cole uma circular ou peça recorrências. A IA organiza os eventos e verifica conflitos antes de salvar.</p>
+              </div>
+              <button type="button" onclick="togglePainelAgendaIA(false)" class="text-slate-400 hover:text-slate-700 text-lg leading-none px-1">×</button>
+            </div>
+
+            <!-- Exemplos rápidos -->
+            <div class="flex flex-wrap gap-1.5 text-[11px]">
+              <span class="text-slate-500 font-semibold self-center mr-1">Exemplos:</span>
+              <button type="button" onclick="preencherExemploIA('Agendar HTPC todas as terças do mês que vem das 18:00 às 20:00 para todos os professores na Sala dos Professores.')" class="px-2.5 py-1 rounded-full bg-white border border-violet-200 hover:bg-violet-100 text-violet-800 transition">
+                📘 HTPC semanal
+              </button>
+              <button type="button" onclick="preencherExemploIA('Prazo final de lançamento de notas dia 11/12 para todos os professores, Conselho de Classe dia 15/12 das 13:30 às 17:00 para regentes e Reunião de Pais dia 18/12 às 18:30 no Pátio.')" class="px-2.5 py-1 rounded-full bg-white border border-violet-200 hover:bg-violet-100 text-violet-800 transition">
+                🚨 Fechamento de bimestre
+              </button>
+              <button type="button" onclick="preencherExemploIA('Reunião de alinhamento apenas com a gestão na próxima sexta-feira às 09:00 na Secretaria.')" class="px-2.5 py-1 rounded-full bg-white border border-violet-200 hover:bg-violet-100 text-violet-800 transition">
+                👔 Reunião da gestão
+              </button>
+            </div>
+
+            <div class="space-y-2.5">
+              <textarea id="agendaIAPrompt" rows="3" placeholder="Ex: Agendar HTPC todas as terças de dezembro das 18h às 20h para todos os professores, entrega de notas dia 11/12 e reunião de pais do 3º Ano A dia 16/12 às 18h30 no pátio..." class="w-full border-2 border-violet-200 focus:border-violet-500 rounded-xl p-3 text-sm bg-white outline-none transition"></textarea>
+              <div class="flex flex-wrap justify-between items-center gap-2">
+                <span class="text-[11px] text-slate-500"><i class="fa-solid fa-shield-halved text-violet-500 mr-1"></i>Nada é salvo automaticamente — você revisa a prévia antes de confirmar.</span>
+                <div class="flex gap-2">
+                  <button type="button" onclick="limparPreviaAgendaIA(true)" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold">Limpar</button>
+                  <button type="button" id="btnGerarAgendaIA" onclick="gerarPreviaAgendaIA()" class="px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs font-semibold shadow-sm transition">
+                    ✨ Gerar Prévia com IA
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Caixa de Prévia Gerada pela IA -->
+            <div id="agendaIAPreviaBox" class="hidden space-y-3 pt-3 border-t border-violet-200"></div>
           </div>
 
           <!-- Banner de Compromissos de Hoje / Amanhã -->
@@ -978,6 +1025,7 @@
             <div id="detalheAgendaAcoes" class="flex flex-wrap justify-between items-center gap-2 pt-3 border-t"></div>
           </div>
         </div>
+        
 
 <!-- ==================== [BLOCO 13] MODAIS: ALUNO, PROFESSOR & MATRÍCULA ==================== -->
   <!-- Modal Cadastro Aluno -->
@@ -3031,7 +3079,7 @@
       document.getElementById('arquivosEnviadosLista').innerHTML = enviados.length ? enviados.slice().reverse().map(a => renderItem(a, true)).join('') : '<p class="text-slate-400 text-xs text-center py-6">Nenhum arquivo enviado.</p>';
     }
 
-  // ==================== [BLOCO 28B] AGENDA ESCOLAR COMPARTILHADA ====================
+// ==================== [BLOCO 28B] AGENDA ESCOLAR COMPARTILHADA + ASSISTENTE IA ====================
     const AGENDA_CATEGORIAS = {
       PEDAGOGICO: { label: 'Pedagógico / HTPC', icone: '📘', pill: 'bg-blue-100 text-blue-800 border-blue-200', border: 'border-l-blue-500' },
       PRAZO:      { label: 'Prazo de Notas / Relatórios', icone: '🚨', pill: 'bg-rose-100 text-rose-800 border-rose-200', border: 'border-l-rose-500' },
@@ -3049,7 +3097,9 @@
       novosEventos: [],
       novosCount: 0,
       primeiroCarregamento: true,
-      ultimoUsuario: ''
+      ultimoUsuario: '',
+      iaPrevia: [],
+      iaResumo: ''
     };
 
     function getChaveStorageAgenda(eu) {
@@ -3259,7 +3309,12 @@
 
     function abrirSecaoAgenda() {
       marcarTodosEventosAgendaComoVistos();
-      document.getElementById('btnNovoEventoAgenda')?.classList.toggle('hidden', !usuarioPodeEditarAgenda());
+      const podeEditar = usuarioPodeEditarAgenda();
+      document.getElementById('btnNovoEventoAgenda')?.classList.toggle('hidden', !podeEditar);
+      document.getElementById('btnToggleAgendaIA')?.classList.toggle('hidden', !podeEditar);
+      if (!podeEditar) {
+        document.getElementById('agendaIAPanel')?.classList.add('hidden');
+      }
       popularSelectPublicoAgenda();
       mudarVisaoAgenda(AGENDA_STATE.visao);
       atualizarAgendaDoServidor(false);
@@ -3451,7 +3506,7 @@
       box.innerHTML = html;
     }
 
-function gerarLinkGoogleAgenda(ev) {
+    function gerarLinkGoogleAgenda(ev) {
       const dataLimpa = ev.data.replace(/-/g, '');
       let datesParam = '';
       if (ev.horaInicio) {
@@ -3611,6 +3666,216 @@ function gerarLinkGoogleAgenda(ev) {
         mostrarToast('✅ Confirmação registrada!', 'success');
       } else {
         mostrarToast('❌ ' + (res?.error || 'Erro ao confirmar ciente.'), 'error');
+      }
+    }
+
+    // ==================== ASSISTENTE IA DA AGENDA (EXCLUSIVO GESTÃO) ====================
+    function togglePainelAgendaIA(forcar = null) {
+      if (!usuarioPodeEditarAgenda()) return;
+      const panel = document.getElementById('agendaIAPanel');
+      if (!panel) return;
+      const abrir = forcar !== null ? forcar : panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !abrir);
+      if (abrir) document.getElementById('agendaIAPrompt')?.focus();
+    }
+
+    function preencherExemploIA(textoExemplo) {
+      const el = document.getElementById('agendaIAPrompt');
+      if (!el) return;
+      el.value = textoExemplo;
+      el.focus();
+    }
+
+    function limparPreviaAgendaIA(limparPrompt = false) {
+      AGENDA_STATE.iaPrevia = [];
+      AGENDA_STATE.iaResumo = '';
+      if (limparPrompt) {
+        const inp = document.getElementById('agendaIAPrompt');
+        if (inp) inp.value = '';
+      }
+      const box = document.getElementById('agendaIAPreviaBox');
+      if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+    }
+
+    function horaParaMinutos(hhmm) {
+      if (!hhmm || !/^\d{2}:\d{2}/.test(hhmm)) return null;
+      const [h, m] = hhmm.split(':').map(Number);
+      return (h * 60) + m;
+    }
+
+    function detectarConflitosComAgenda(evNovo, listaExistente) {
+      const conflitos = [];
+      const iniNovo = horaParaMinutos(evNovo.Hora_Inicio);
+      const fimNovo = horaParaMinutos(evNovo.Hora_Fim) ?? (iniNovo !== null ? iniNovo + 60 : null);
+
+      (listaExistente || []).forEach(ex => {
+        if (ex.data !== evNovo.Data) return;
+        const iniEx = horaParaMinutos(ex.horaInicio);
+        const fimEx = horaParaMinutos(ex.horaFim) ?? (iniEx !== null ? iniEx + 60 : null);
+
+        // Se qualquer um for dia todo ou se houver sobreposição de horário
+        const sobrepoe = (iniNovo === null || iniEx === null) || (iniNovo < fimEx && fimNovo > iniEx);
+        if (sobrepoe) {
+          const horarioEx = ex.horaInicio ? `${ex.horaInicio}${ex.horaFim ? '–' + ex.horaFim : ''}` : 'Dia todo';
+          conflitos.push(`${ex.titulo} (${horarioEx})`);
+        }
+      });
+      return conflitos;
+    }
+
+    async function gerarPreviaAgendaIA() {
+      if (!usuarioPodeEditarAgenda()) return;
+      const promptEl = document.getElementById('agendaIAPrompt');
+      const promptTxt = (promptEl?.value || '').trim();
+      if (!promptTxt) {
+        mostrarToast('⚠️ Descreva o que deseja agendar.', 'warning');
+        promptEl?.focus();
+        return;
+      }
+
+      const btn = document.getElementById('btnGerarAgendaIA');
+      btn.disabled = true;
+      btn.textContent = '⏳ Analisando com IA...';
+
+      const turmas = Object.keys(db.turmas || {}).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+      try {
+        const res = await enviarParaGAS('gerarEventosAgendaIA', {
+          prompt: promptTxt,
+          cargo: currentUser.cargo,
+          usuario: currentUser.nome,
+          turmas: turmas
+        });
+
+        if (!res || !res.success) {
+          mostrarToast('❌ ' + (res?.error || 'Não foi possível gerar os eventos com a IA.'), 'error');
+          return;
+        }
+
+        const eventosIA = Array.isArray(res.eventos) ? res.eventos : [];
+        if (!eventosIA.length) {
+          mostrarToast('⚠️ A IA não identificou nenhum evento válido no texto informado.', 'warning');
+          return;
+        }
+
+        AGENDA_STATE.iaResumo = res.resumo || '';
+        AGENDA_STATE.iaPrevia = eventosIA.map(ev => ({
+          Titulo: String(ev.Titulo || '').trim(),
+          Data: normalizarDataISO(ev.Data || ''),
+          Hora_Inicio: String(ev.Hora_Inicio || '').slice(0, 5),
+          Hora_Fim: String(ev.Hora_Fim || '').slice(0, 5),
+          Categoria: AGENDA_CATEGORIAS[String(ev.Categoria || '').toUpperCase()] ? String(ev.Categoria).toUpperCase() : 'EVENTO',
+          Publico_Alvo: String(ev.Publico_Alvo || 'TODOS').toUpperCase().trim(),
+          Local: String(ev.Local || '').trim(),
+          Descricao: String(ev.Descricao || '').trim()
+        })).filter(ev => ev.Titulo && ev.Data);
+
+        renderizarPreviaAgendaIA();
+      } catch (err) {
+        mostrarToast('❌ Erro ao consultar IA: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ Gerar Prévia com IA';
+      }
+    }
+
+    function removerItemPreviaIA(idx) {
+      AGENDA_STATE.iaPrevia.splice(idx, 1);
+      if (!AGENDA_STATE.iaPrevia.length) {
+        limparPreviaAgendaIA(false);
+        return;
+      }
+      renderizarPreviaAgendaIA();
+    }
+
+    function renderizarPreviaAgendaIA() {
+      const box = document.getElementById('agendaIAPreviaBox');
+      if (!box) return;
+      const lista = AGENDA_STATE.iaPrevia || [];
+      if (!lista.length) { box.classList.add('hidden'); return; }
+
+      let totalConflitos = 0;
+      const cardsHtml = lista.map((ev, idx) => {
+        const cat = AGENDA_CATEGORIAS[ev.Categoria] || AGENDA_CATEGORIAS.EVENTO;
+        const conflitosExistentes = detectarConflitosComAgenda(ev, AGENDA_STATE.eventos);
+        // Verifica também conflito entre os próprios itens da prévia
+        const outrosDaPrevia = lista
+          .filter((_, i) => i !== idx)
+          .map(o => ({ data: o.Data, horaInicio: o.Hora_Inicio, horaFim: o.Hora_Fim, titulo: `[Prévia] ${o.Titulo}` }));
+        const conflitosInternos = detectarConflitosComAgenda(ev, outrosDaPrevia);
+        const todosConflitos = [...conflitosExistentes, ...conflitosInternos];
+        if (todosConflitos.length) totalConflitos++;
+
+        return `<div class="bg-white border ${todosConflitos.length ? 'border-amber-400 ring-1 ring-amber-200' : 'border-slate-200'} border-l-4 ${cat.border} rounded-xl p-3 flex justify-between items-start gap-3">
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${cat.pill}">${cat.icone} ${cat.label}</span>
+              <span class="text-xs font-bold text-indigo-700">📅 ${formatarDataISOParaBR(ev.Data)}${ev.Hora_Inicio ? ' • 🕒 ' + ev.Hora_Inicio + (ev.Hora_Fim ? ' às ' + ev.Hora_Fim : '') : ' • Dia todo'}</span>
+            </div>
+            <div class="font-bold text-slate-800 text-xs sm:text-sm">${escapeHtml(ev.Titulo)}</div>
+            <div class="text-[11px] text-slate-500 flex flex-wrap gap-3">
+              <span>${escapeHtml(formatarPublicoAlvoLabel(ev.Publico_Alvo))}</span>
+              ${ev.Local ? `<span>📍 ${escapeHtml(ev.Local)}</span>` : ''}
+            </div>
+            ${ev.Descricao ? `<div class="text-[11px] text-slate-600">${escapeHtml(ev.Descricao)}</div>` : ''}
+            ${todosConflitos.length ? `
+              <div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-[11px] text-amber-900">
+                <strong>⚠️ Conflito de horário detectado:</strong> ${escapeHtml(todosConflitos.join(' • '))}
+              </div>
+            ` : ''}
+          </div>
+          <button type="button" onclick="removerItemPreviaIA(${idx})" title="Remover da prévia" class="text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg text-xs font-bold flex-shrink-0">✕</button>
+        </div>`;
+      }).join('');
+
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <div class="text-xs font-bold text-violet-900">
+            📋 Prévia: ${lista.length} ${lista.length === 1 ? 'compromisso pronto' : 'compromissos prontos'} para salvar
+            ${totalConflitos > 0 ? `<span class="ml-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">⚠️ ${totalConflitos} conflito(s)</span>` : '<span class="ml-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">✅ Sem conflitos</span>'}
+          </div>
+        </div>
+        ${AGENDA_STATE.iaResumo ? `<div class="text-xs text-violet-800 bg-violet-100/70 border border-violet-200 rounded-lg px-3 py-2">💡 ${escapeHtml(AGENDA_STATE.iaResumo)}</div>` : ''}
+        <div class="space-y-2 max-h-[340px] overflow-y-auto pr-1">${cardsHtml}</div>
+        <div class="flex flex-wrap justify-end gap-2 pt-2">
+          <button type="button" onclick="limparPreviaAgendaIA(false)" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Cancelar Prévia</button>
+          <button type="button" id="btnConfirmarLoteIA" onclick="confirmarSalvarEventosIA()" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold shadow-sm transition">
+            ✅ Confirmar e Salvar ${lista.length} na Agenda
+          </button>
+        </div>
+      `;
+    }
+
+    async function confirmarSalvarEventosIA() {
+      if (!usuarioPodeEditarAgenda() || !AGENDA_STATE.iaPrevia.length) return;
+      const btn = document.getElementById('btnConfirmarLoteIA');
+      btn.disabled = true;
+      btn.textContent = '⏳ Salvando na Agenda...';
+
+      try {
+        const res = await enviarParaGAS('salvarLoteAgenda', {
+          eventos: AGENDA_STATE.iaPrevia,
+          Criado_Por: currentUser.nome,
+          Cargo: currentUser.cargo
+        });
+
+        if (res && res.success) {
+          const qtd = res.salvos || AGENDA_STATE.iaPrevia.length;
+          limparPreviaAgendaIA(true);
+          togglePainelAgendaIA(false);
+          mostrarToast(`✅ ${qtd} compromisso(s) adicionado(s) à Agenda Escolar!`, 'success');
+          await atualizarAgendaDoServidor(false);
+          renderizarAgenda();
+        } else {
+          btn.disabled = false;
+          btn.textContent = `✅ Confirmar e Salvar ${AGENDA_STATE.iaPrevia.length} na Agenda`;
+          mostrarToast('❌ ' + (res?.error || 'Erro ao salvar eventos.'), 'error');
+        }
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = `✅ Confirmar e Salvar ${AGENDA_STATE.iaPrevia.length} na Agenda`;
+        mostrarToast('❌ Erro: ' + err.message, 'error');
       }
     }
     
