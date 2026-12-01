@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="app-version" content="v3.17">
+  <meta name="app-version" content="v3.18">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
@@ -2265,6 +2265,33 @@
       }
     }
 
+    function chamarPrimeiraFuncaoDisponivel(nomesFuncoes) {
+      for (const nome of nomesFuncoes) {
+        if (typeof window[nome] === 'function') {
+          window[nome]();
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function normalizarHierarquiaDomSecoes() {
+      const areaCoord = document.getElementById('coordenadorArea') || document.getElementById('coordenacaoArea');
+      const atribEl = document.getElementById('coordenacao-atribuicao');
+      if (areaCoord && atribEl) {
+        ['coordenacao-visao', 'coordenacao-solicitar', 'coordenacao-receber', 'coordenacao-declaracao'].forEach(subId => {
+          const subEl = document.getElementById(subId);
+          if (subEl && atribEl.contains(subEl)) {
+            areaCoord.appendChild(subEl);
+          }
+        });
+      }
+      const modalSala = document.getElementById('modalNovaSalaCoord');
+      if (modalSala && modalSala.parentElement !== document.body) {
+        document.body.appendChild(modalSala);
+      }
+    }
+
     function obterTurmasDoProfessorLogado(prof, nomeProf) {
       const set = new Set();
       if (prof && typeof getTurmasByProfessor === 'function') {
@@ -2289,6 +2316,7 @@
     }
 
     function navegar(sec, sub = null) {
+      normalizarHierarquiaDomSecoes();
       toggleSidebarMobile(false);
 
       document.getElementById('appShell')?.classList.remove('hidden');
@@ -2298,7 +2326,7 @@
         const el = document.getElementById(id);
         if (el) {
           el.classList.add('hidden');
-          el.style.display = '';
+          el.style.removeProperty('display');
         }
       });
 
@@ -2327,7 +2355,7 @@
         const el = document.getElementById(id);
         if (el) {
           el.classList.remove('hidden');
-          el.style.display = 'block';
+          el.style.removeProperty('display');
           areaAberta = el;
         }
       });
@@ -2336,6 +2364,7 @@
         let pai = areaAberta.parentElement;
         while (pai && pai.id !== 'appShell' && pai !== document.body) {
           pai.classList.remove('hidden');
+          pai.style.removeProperty('display');
           pai = pai.parentElement;
         }
       }
@@ -2352,13 +2381,16 @@
         toggleSection(subEfetiva, null);
       } else if (sec === 'coordenacao') {
         toggleCoordenacao(subEfetiva, null);
-        executarSeguro(() => carregarProfessoresAtribuicao());
-        executarSeguro(() => { if (typeof carregarSolicitacaoTurmas === 'function') carregarSolicitacaoTurmas(); });
-        executarSeguro(() => { if (typeof carregarDeclaracaoTurmas === 'function') carregarDeclaracaoTurmas(); });
-        executarSeguro(() => { if (typeof renderVisaoGeralTurmas === 'function') renderVisaoGeralTurmas(); });
-        executarSeguro(() => { if (typeof renderSolicitacoes === 'function') renderSolicitacoes(); });
-        executarSeguro(() => { if (typeof carregarFiltrosRelatorios === 'function') carregarFiltrosRelatorios(); });
-        executarSeguro(() => atualizarNotificacoes());
+        if (subEfetiva === 'atribuicao') {
+          executarSeguro(() => carregarProfessoresAtribuicao());
+        } else {
+          executarSeguro(() => { if (typeof carregarSolicitacaoTurmas === 'function') carregarSolicitacaoTurmas(); });
+          executarSeguro(() => { if (typeof carregarDeclaracaoTurmas === 'function') carregarDeclaracaoTurmas(); });
+          executarSeguro(() => { if (typeof renderVisaoGeralTurmas === 'function') renderVisaoGeralTurmas(); });
+          executarSeguro(() => { if (typeof renderSolicitacoes === 'function') renderSolicitacoes(); });
+          executarSeguro(() => { if (typeof carregarFiltrosRelatorios === 'function') carregarFiltrosRelatorios(); });
+          executarSeguro(() => atualizarNotificacoes());
+        }
       } else if (sec === 'direcao') {
         executarSeguro(() => { if (typeof renderStatsGerenciais === 'function') renderStatsGerenciais(); });
         executarSeguro(() => { if (typeof carregarTurmasDirecao === 'function') carregarTurmasDirecao(); });
@@ -2373,54 +2405,79 @@
     function toggleSection(section, event) {
       const areaProf = document.getElementById('professorArea');
       if (areaProf) {
-        // Esconde qualquer subseção conhecida dentro de #professorArea
         ['presencas', 'conteudos', 'notas', 'observacoes', 'relatorios'].forEach(secNome => {
           const el = document.getElementById(`section-${secNome}`) || document.getElementById(`professor-${secNome}`);
           if (el) {
             el.classList.add('hidden');
-            el.style.display = '';
+            el.style.removeProperty('display');
           }
         });
         areaProf.querySelectorAll('.toggle-section, .section-container').forEach(el => {
           el.classList.add('hidden');
-          el.style.display = '';
+          el.style.removeProperty('display');
         });
       }
 
       const alvo = document.getElementById(`section-${section}`) || document.getElementById(`professor-${section}`);
       if (alvo) {
         alvo.classList.remove('hidden');
-        alvo.style.display = 'block';
+        alvo.style.removeProperty('display');
       }
       activeSection = section;
 
-      // Garante que exista uma turma selecionada antes de carregar os dados
       if (!turmaSelecionada && Array.isArray(currentUser.turmas) && currentUser.turmas.length) {
         const primeira = currentUser.turmas[0];
         turmaSelecionada = typeof primeira === 'string' ? primeira : (primeira?.turma || primeira?.nome || '');
       }
       if (!turmaSelecionada) return;
 
-      if (section === 'presencas') executarSeguro(() => carregarPresenca());
-      if (section === 'conteudos') executarSeguro(() => carregarConteudos());
-      if (section === 'observacoes') executarSeguro(() => carregarObservacoes());
-      if (section === 'relatorios') executarSeguro(() => carregarRelatorios());
-      if (section === 'notas') executarSeguro(() => carregarTabelaNotas());
+      if (section === 'presencas') {
+        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarPresencas', 'carregarPresenca', 'renderPresencas', 'renderizarPresenca', 'carregarListaPresenca']));
+      }
+      if (section === 'conteudos') {
+        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarConteudos', 'carregarConteudo', 'renderConteudos', 'renderizarConteudos']));
+      }
+      if (section === 'observacoes') {
+        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarObservacoes', 'carregarObservacao', 'renderObservacoes', 'renderizarObservacoes']));
+      }
+      if (section === 'relatorios') {
+        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarRelatorios', 'renderRelatorios', 'renderizarRelatorios']));
+      }
+      if (section === 'notas') {
+        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarTabelaNotas', 'carregarNotas', 'renderNotas', 'renderizarNotas']));
+      }
     }
 
     function toggleCoordenacao(section, event) {
+      normalizarHierarquiaDomSecoes();
+      const idsCoord = ['visao', 'atribuicao', 'solicitar', 'receber', 'declaracao'];
+      idsCoord.forEach(nome => {
+        const el = document.getElementById(`coordenacao-${nome}`);
+        if (el) {
+          el.classList.add('hidden');
+          el.style.removeProperty('display');
+        }
+      });
       document.querySelectorAll('#coordenadorArea .section-container, #coordenacaoArea .section-container').forEach(el => {
         el.classList.add('hidden');
-        el.style.display = '';
+        el.style.removeProperty('display');
       });
+
       const alvo = document.getElementById(`coordenacao-${section}`);
       if (alvo) {
         alvo.classList.remove('hidden');
-        alvo.style.display = 'block';
+        alvo.style.removeProperty('display');
       }
       activeCoordenacao = section;
+
       if (section === 'atribuicao') executarSeguro(() => carregarProfessoresAtribuicao());
+      if (section === 'visao') executarSeguro(() => { if (typeof renderVisaoGeralTurmas === 'function') renderVisaoGeralTurmas(); });
+      if (section === 'solicitar') {
+        executarSeguro(() => { if (typeof carregarSolicitacaoTurmas === 'function') carregarSolicitacaoTurmas(); });
+        executarSeguro(() => { if (typeof renderSolicitacoes === 'function') renderSolicitacoes(); });
+      }
       if (section === 'receber') {
+        executarSeguro(() => { if (typeof carregarFiltrosRelatorios === 'function') carregarFiltrosRelatorios(); });
         executarSeguro(() => renderRelatoriosRecebidos());
         executarSeguro(() => atualizarNotificacoes());
       }
@@ -2430,12 +2487,12 @@
     function toggleSecretaria(section, event) {
       document.querySelectorAll('#secretariaArea .section-container').forEach(el => {
         el.classList.add('hidden');
-        el.style.display = '';
+        el.style.removeProperty('display');
       });
       const alvo = document.getElementById(`secretaria-${section}`);
       if (alvo) {
         alvo.classList.remove('hidden');
-        alvo.style.display = 'block';
+        alvo.style.removeProperty('display');
       }
       if (section === 'dashboard') executarSeguro(() => atualizarDashboardSecretaria());
       if (section === 'alunos') executarSeguro(() => carregarAlunosSecretaria());
@@ -2471,7 +2528,6 @@
         const listaProfs = Array.isArray(escolaData?.professores) ? escolaData.professores : [];
         let prof = listaProfs.find(p => normalizarNome(p.nome) === normalizarNome(currentUser.nome));
 
-        // Fallback caso o professor esteja em dadosPlanilha.professores
         if (!prof && Array.isArray(dadosPlanilha?.professores)) {
           const raw = dadosPlanilha.professores.find(r =>
             normalizarNome(r.Nome_Professor || r.Nome || r.Professor || '') === normalizarNome(currentUser.nome)
@@ -3034,6 +3090,134 @@
         }).join('');
         sel.disabled = false;
         if (lbl) lbl.textContent = 'Disciplina';
+      }
+    }
+
+    function obterAlunosDaTurmaProfessor(turma) {
+      const tNorm = normalizarTurma(turma || turmaSelecionada || '');
+      if (!tNorm) return [];
+
+      if (Array.isArray(db?.turmas?.[tNorm]) && db.turmas[tNorm].length) {
+        return db.turmas[tNorm].slice().sort((a, b) => String(a.nome || a.Nome || '').localeCompare(String(b.nome || b.Nome || ''), 'pt-BR'));
+      }
+
+      const lista = [];
+      const origem = Array.isArray(dadosPlanilha?.alunos) ? dadosPlanilha.alunos
+                   : Array.isArray(escolaData?.alunos) ? escolaData.alunos : [];
+
+      origem.forEach((a, idx) => {
+        const tAluno = normalizarTurma(a.Turma || a.turma || a.Sala || '');
+        const status = String(a.Status || a.status || 'ATIVO').toUpperCase().trim();
+        if (tAluno === tNorm && (!status || status === 'ATIVO')) {
+          lista.push({
+            id: a.ID_Aluno || a.ID || a.id || `AL_${idx + 1}`,
+            nome: String(a.Nome_Aluno || a.Nome || a.nome || '').trim().toUpperCase(),
+            turma: tNorm,
+            numero: a.Numero || a.Chamada || (lista.length + 1)
+          });
+        }
+      });
+
+      return lista.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    }
+
+    function selecionarTurma(turma) {
+      if (!turma) return;
+      turmaSelecionada = turma;
+      const lblTurma = document.getElementById('turmaSelecionadaNome') || document.getElementById('nomeTurmaSelecionada');
+      if (lblTurma) lblTurma.textContent = turma;
+    }
+
+    function carregarPresenca() {
+      const container = document.getElementById('listaPresencaAlunos')
+                     || document.getElementById('tabelaPresencaBody')
+                     || document.getElementById('presencaLista');
+      if (!container) return;
+
+      const alunos = obterAlunosDaTurmaProfessor(turmaSelecionada);
+      if (!alunos.length) {
+        container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Nenhum aluno encontrado para a turma <b>${escapeHtml(turmaSelecionada || '')}</b>.</div>`;
+        return;
+      }
+
+      const ehTbody = container.tagName === 'TBODY';
+      container.innerHTML = alunos.map((al, i) => {
+        const nome = al.nome || al.Nome || '';
+        if (ehTbody) {
+          return `<tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5 text-slate-500 font-mono text-xs">${i + 1}</td>
+            <td class="px-3 py-2.5 font-semibold text-slate-800 text-xs">${escapeHtml(nome)}</td>
+            <td class="px-3 py-2.5 text-right">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-bold text-emerald-700">
+                <input type="checkbox" class="chk-presenca-aluno accent-emerald-600 w-4 h-4" data-aluno="${escapeHtml(nome)}" checked>
+                Presente
+              </label>
+            </td>
+          </tr>`;
+        }
+        return `<div class="flex items-center justify-between p-3 border rounded-xl bg-white hover:bg-slate-50">
+          <span class="text-xs font-semibold text-slate-800"><b class="text-slate-400 mr-1.5">${i + 1}.</b> ${escapeHtml(nome)}</span>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-bold text-emerald-700">
+            <input type="checkbox" class="chk-presenca-aluno accent-emerald-600 w-4 h-4" data-aluno="${escapeHtml(nome)}" checked>
+            Presente
+          </label>
+        </div>`;
+      }).join('');
+    }
+
+    function carregarTabelaNotas() {
+      const container = document.getElementById('tabelaNotasBody')
+                     || document.getElementById('listaNotasAlunos')
+                     || document.getElementById('notasLista');
+      if (!container) return;
+
+      const alunos = obterAlunosDaTurmaProfessor(turmaSelecionada);
+      if (!alunos.length) {
+        container.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-xs text-slate-400">Nenhum aluno encontrado para <b>${escapeHtml(turmaSelecionada || '')}</b>.</td></tr>`;
+        return;
+      }
+
+      container.innerHTML = alunos.map((al, i) => {
+        const nome = al.nome || al.Nome || '';
+        return `<tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 text-xs text-slate-500">${i + 1}</td>
+          <td class="px-3 py-2 text-xs font-semibold text-slate-800">${escapeHtml(nome)}</td>
+          <td class="px-3 py-2"><input type="number" step="0.5" min="0" max="10" data-aluno="${escapeHtml(nome)}" class="inp-nota-aluno w-20 border rounded-lg px-2 py-1 text-xs text-center outline-none focus:border-indigo-500" placeholder="0,0"></td>
+          <td class="px-3 py-2"><input type="text" data-aluno-obs="${escapeHtml(nome)}" class="w-full border rounded-lg px-2 py-1 text-xs outline-none focus:border-indigo-500" placeholder="Observação..."></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function carregarConteudos() {
+      const listaEl = document.getElementById('listaConteudosRegistrados') || document.getElementById('conteudosLista');
+      if (!listaEl) return;
+      const tNorm = normalizarTurma(turmaSelecionada);
+      const registros = (Array.isArray(dadosPlanilha?.conteudos) ? dadosPlanilha.conteudos : [])
+        .filter(c => normalizarTurma(c.Turma || c.turma || '') === tNorm);
+
+      listaEl.innerHTML = registros.length
+        ? registros.map(c => `<div class="p-3 border rounded-xl bg-white text-xs space-y-1">
+            <div class="font-bold text-slate-800">${escapeHtml(c.Data || '')} • ${escapeHtml(c.Disciplina || '')}</div>
+            <div class="text-slate-600">${escapeHtml(c.Conteudo || '')}</div>
+          </div>`).join('')
+        : `<div class="p-4 text-center text-xs text-slate-400">Nenhum conteúdo registrado para <b>${escapeHtml(turmaSelecionada || '')}</b>.</div>`;
+    }
+
+    function carregarObservacoes() {
+      const selAluno = document.getElementById('obsAlunoSelect') || document.getElementById('alunoObservacao');
+      if (selAluno) {
+        const alunos = obterAlunosDaTurmaProfessor(turmaSelecionada);
+        selAluno.innerHTML = '<option value="">-- Selecione o aluno --</option>' +
+          alunos.map(a => `<option value="${escapeHtml(a.nome)}">${escapeHtml(a.nome)}</option>`).join('');
+      }
+    }
+
+    function carregarRelatorios() {
+      const selAluno = document.getElementById('relatorioAlunoSelect') || document.getElementById('alunoRelatorio');
+      if (selAluno) {
+        const alunos = obterAlunosDaTurmaProfessor(turmaSelecionada);
+        selAluno.innerHTML = '<option value="">-- Selecione o aluno --</option>' +
+          alunos.map(a => `<option value="${escapeHtml(a.nome)}">${escapeHtml(a.nome)}</option>`).join('');
       }
     }
 
