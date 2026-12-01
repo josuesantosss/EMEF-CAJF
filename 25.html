@@ -3113,10 +3113,10 @@
         <button onclick="imprimirRelatorio()" class="mt-2 bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-xs font-semibold">🖨️ Imprimir</button></div>`;
     }
 
-    function gerarRelatorioCompletoSecretaria() {
+function gerarRelatorioCompletoSecretaria() {
       document.getElementById('relatorioSecretariaOutput').innerHTML = `<div class="relatorio-content space-y-2">
         <h4 class="font-bold text-base">📄 Relatório Completo (${getDataAtualFormatada()})</h4>
-        <div>Alunos Ativos: <b>${(secretariaDB.alunos \vert{}\vert{} []).filter(a => isAlunoAtivo(a.status)).length}</b> \vert{} Turmas: <b>${escolaData.turmas.length}</b> | Professores: <b>${escolaData.professores.length}</b> \vert{} Atestados: <b>${(db.atestados || []).length}</b></div>
+        <div>Alunos Ativos: <b>${(secretariaDB.alunos || []).filter(a => isAlunoAtivo(a.status)).length}</b> | Turmas: <b>${escolaData.turmas.length}</b> | Professores: <b>${escolaData.professores.length}</b> | Atestados: <b>${(db.atestados || []).length}</b></div>
         <button onclick="imprimirRelatorio()" class="mt-2 bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-xs font-semibold">🖨️ Imprimir</button></div>`;
     }
 
