@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="app-version" content="v3.15">
+  <meta name="app-version" content="v3.16">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
@@ -2911,120 +2911,6 @@
         sel.disabled = false;
         if (lbl) lbl.textContent = 'Disciplina';
       }
-    }
-
-    function renderMinhasTurmas() {
-      const box = document.getElementById('turmasContainer');
-      if (!currentUser.turmas.length) {
-        box.innerHTML = '<div class="col-span-full p-6 bg-white rounded-xl border text-center text-slate-400">Nenhuma turma atribuída.</div>';
-        return;
-      }
-      box.innerHTML = currentUser.turmas.map(t => `<div class="turma-item ${turmaSelecionada === t ? 'selected' : ''}" onclick="selecionarTurma('${t}')">
-        <span>${labelTurma(t)}</span><span class="ano">Fundamental I</span><span class="status">✅ Ativa</span></div>`).join('');
-      if (!turmaSelecionada) selecionarTurma(currentUser.turmas[0]);
-    }
-
-    function selecionarTurma(turma) {
-      turmaSelecionada = turma;
-      document.getElementById('turmaSelecionadaNome').textContent = labelTurma(turma);
-      renderMinhasTurmas(); carregarTabelaNotas(); carregarPresenca(); carregarConteudos();
-      carregarObservacoes(); carregarRelatorios(); carregarAlunosSelects();
-    }
-
-    async function carregarTabelaNotas() {
-      if (!turmaSelecionada) return;
-      const disc = document.getElementById('disciplinaNota').value, bim = parseInt(document.getElementById('bimestreNota').value);
-      const alunos = getAlunosByTurma(turmaSelecionada, false), tbody = document.getElementById('tabelaNotasBody');
-      document.getElementById('disciplinaNotaHeader').textContent = `${DISCIPLINAS[disc] || disc} - ${bim}º Bim`;
-      if (!alunos.length) { tbody.innerHTML = '<tr><td colspan="5" class="p-5 text-center text-slate-400">Nenhum aluno nesta turma.</td></tr>'; return; }
-      const notasTurma = await carregarNotasTurma(turmaSelecionada);
-      notasTurma.forEach(reg => Object.entries(reg.disciplinas).forEach(([d, ns]) => Object.entries(ns).forEach(([b, v]) => setNotaDisciplina(turmaSelecionada, reg.aluno, d, parseInt(b), v))));
-      tbody.innerHTML = alunos.map(a => {
-        const nota = getNotaDisciplina(turmaSelecionada, a.nome, disc, bim), media = calcularMediaDisciplina(turmaSelecionada, a.nome, disc);
-        const ativo = isAlunoAtivo(a.status), aid = a.nome.replace(/\s/g, '_').replace(/[^a-zA-Z0-9_]/g, '');
-        return `<tr class="${ativo ? '' : 'opacity-60'}"><td class="p-3">${a.numero || '-'}</td>
-          <td class="p-3 font-bold">${escapeHtml(a.nome)} <span class="status-badge ${getStatusClass(a.status)}">${getStatusLabel(a.status)}</span></td>
-          <td class="p-3"><input type="number" class="nota-input" id="nota_${aid}_${disc}_${bim}" value="${ativo ? nota : 0}" min="0" max="10" step="0.5" ${!ativo ? 'disabled' : ''}></td>
-          <td class="p-3 font-bold">${ativo ? media.toFixed(1) : '-'}</td>
-          <td class="p-3"><button onclick="calcularMediaAlunoDisciplina('${a.nome.replace(/'/g,"\\'")}','${disc}')" class="px-2 py-1 bg-slate-100 rounded text-xs" ${!ativo ? 'disabled' : ''}>📊</button></td></tr>`;
-      }).join('');
-    }
-
-    function calcularMediaAlunoDisciplina(aluno, disc) {
-      const m = calcularMediaDisciplina(turmaSelecionada, aluno, disc);
-      const ns = [1,2,3,4].map(b => getNotaDisciplina(turmaSelecionada, aluno, disc, b));
-      alert(`📊 ${aluno} — ${DISCIPLINAS[disc]}\nNotas: ${ns.join(' | ')}\nMédia: ${m.toFixed(1)}`);
-    }
-
-    function calcularMediasPorDisciplina() {
-      if (!turmaSelecionada) return;
-      const disc = document.getElementById('disciplinaNota').value;
-      const linhas = getAlunosByTurma(turmaSelecionada, true).map(a => {
-        const ns = [1,2,3,4].map(b => getNotaDisciplina(turmaSelecionada, a.nome, disc, b));
-        return `${a.numero || '-'} | ${a.nome} | ${ns.join(' | ')} | Média: ${calcularMediaDisciplina(turmaSelecionada, a.nome, disc).toFixed(1)}`;
-      });
-      alert(`📊 Médias de ${DISCIPLINAS[disc]} (${labelTurma(turmaSelecionada)})\n\n` + linhas.join('\n'));
-    }
-
-    function carregarTodasDisciplinas() {
-      if (!turmaSelecionada) return;
-      const alunos = getAlunosByTurma(turmaSelecionada, false);
-      const discs = currentUser.disciplina ? [currentUser.disciplina] : (CARGO_DISCIPLINAS[currentUser.cargo] || DISCIPLINAS_LIST);
-      document.getElementById('modalTodasDisciplinasContent').innerHTML = `<table class="w-full text-xs text-left border"><thead class="bg-slate-50">
-        <tr><th class="p-2 border">Nº</th><th class="p-2 border">Aluno</th>${discs.map(d => `<th class="p-2 border">${DISCIPLINAS[d]}</th>`).join('')}<th class="p-2 border">Média</th></tr></thead><tbody>` +
-        alunos.map(a => {
-          const ativo = isAlunoAtivo(a.status), ms = discs.map(d => ativo ? calcularMediaDisciplina(turmaSelecionada, a.nome, d) : 0);
-          const valid = ms.filter(x => x > 0), mg = valid.length ? valid.reduce((s, x) => s + x, 0) / valid.length : 0;
-          return `<tr><td class="p-2 border">${a.numero || '-'}</td><td class="p-2 border font-bold">${escapeHtml(a.nome)}</td>${ms.map(m => `<td class="p-2 border">${ativo ? m.toFixed(1) : '-'}</td>`).join('')}<td class="p-2 border font-bold">${ativo ? mg.toFixed(1) : '-'}</td></tr>`;
-        }).join('') + '</tbody></table>';
-      document.getElementById('modalTodasDisciplinas').classList.add('active');
-    }
-
-    async function salvarNotas() {
-      if (!turmaSelecionada) return alert('Selecione uma turma.');
-      const disc = document.getElementById('disciplinaNota').value, bim = parseInt(document.getElementById('bimestreNota').value);
-      const notasSalvas = [];
-      getAlunosByTurma(turmaSelecionada, false).forEach(a => {
-        const ativo = isAlunoAtivo(a.status), aid = a.nome.replace(/\s/g, '_').replace(/[^a-zA-Z0-9_]/g, '');
-        const inp = document.getElementById(`nota_${aid}_${disc}_${bim}`);
-        if (inp) {
-          const valor = ativo ? (parseFloat(inp.value) || 0) : 0;
-          setNotaDisciplina(turmaSelecionada, a.nome, disc, bim, valor);
-          notasSalvas.push({ turma: turmaSelecionada, aluno: a.nome, disciplina: disc.toUpperCase(), bimestre: bim, nota: valor, ativo });
-        }
-      });
-      const res = await enviarParaGAS('salvarNotas', { notas: notasSalvas });
-      if (res.success) { mostrarToast(`✅ ${notasSalvas.length} notas salvas!`, 'success'); carregarTabelaNotas(); }
-      else mostrarToast('❌ ' + res.error, 'error');
-    }
-
-    function carregarPresenca() {
-      if (!turmaSelecionada) return;
-      const alunos = getAlunosByTurma(turmaSelecionada, false).sort((a, b) => (a.numero || 0) - (b.numero || 0));
-      document.getElementById('alunosPresencaTabela').innerHTML = alunos.map(a => {
-        const ativo = isAlunoAtivo(a.status);
-        return `<tr class="${ativo ? '' : 'opacity-50'}"><td class="p-2 text-center font-bold">${a.numero || '-'}</td>
-          <td class="p-2">${escapeHtml(a.nome)}</td>
-          <td class="p-2 text-center"><input type="checkbox" class="presenca-checkbox" data-aluno="${escapeHtml(a.nome)}" ${ativo ? 'checked' : ''} ${!ativo ? 'disabled' : ''}></td></tr>`;
-      }).join('');
-      const regs = db.presencas[turmaSelecionada] || [];
-      document.getElementById('registrosPresenca').innerHTML = regs.length ? getUltimosRegistros(regs).map(r => `<div class="registro-item"><div class="data">📅 ${r.data} ${r.obs ? '- ' + escapeHtml(r.obs) : ''}</div><div class="conteudo">✅ ${r.presentes?.length || 0} presentes</div></div>`).join('') : '<p class="text-xs text-slate-400">Nenhum registro de presença.</p>';
-    }
-
-    async function salvarPresenca() {
-      if (!turmaSelecionada) return alert('Selecione uma turma.');
-      const data = formatarDataParaPlanilha(document.getElementById('dataPresenca').value) || getDataAtualFormatada();
-      const obs = document.getElementById('obsPresenca').value.trim();
-      const presentes = Array.from(document.querySelectorAll('#alunosPresencaTabela input[type="checkbox"]:checked:not(:disabled)')).map(cb => cb.dataset.aluno);
-      if (!presentes.length) return alert('Marque pelo menos um aluno presente.');
-      const faltantes = getAlunosByTurma(turmaSelecionada, true).filter(a => !presentes.includes(a.nome)).map(a => a.nome);
-      const res = await enviarParaGAS('salvarPresenca', { turma: turmaSelecionada, data, alunosPresentes: presentes, alunosFaltantes: faltantes, observacao: obs });
-      if (res.success) {
-        if (!db.presencas[turmaSelecionada]) db.presencas[turmaSelecionada] = [];
-        db.presencas[turmaSelecionada].push({ data, presentes, obs });
-        document.getElementById('obsPresenca').value = '';
-        carregarPresenca(); mostrarToast('✅ Presença salva!', 'success');
-      } else mostrarToast('❌ ' + res.error, 'error');
     }
 
     // ==================== [BLOCO 25] PROFESSOR: CONTEÚDOS, OBSERVAÇÕES & RELATÓRIOS ====================
