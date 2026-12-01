@@ -1449,16 +1449,21 @@
                 <div>
                   <label class="font-semibold text-slate-600 block mb-1">Cargo / Perfil *</label>
                   <select id="usrLoginCargo" required class="w-full border rounded-lg px-2.5 py-2 bg-white outline-none focus:border-indigo-500">
-                    <option value="professor-regente">👨‍🏫 Professor Regente</option>
-                    <option value="professor-artes">🎨 Professor de Artes</option>
-                    <option value="professor-musica">🎵 Professor de Música</option>
-                    <option value="professor-ingles">🌎 Professor de Inglês</option>
-                    <option value="professor-ef">🏃 Professor de Ed. Física</option>
-                    <option value="coordenacao">📚 Coordenação Pedagógica</option>
-                    <option value="secretaria">📁 Secretaria Escolar</option>
-                    <option value="vice-direcao">👔 Vice-Direção</option>
-                    <option value="direcao">👔 Direção</option>
-                    <option value="admin">🛡️ Administrador Master</option>
+                        <option value="professor-regente">👨‍🏫 Professor Regente</option>
+                        <option value="professor-lp">📖 Professor de Língua Portuguesa (EJA FII)</option>
+                        <option value="professor-mat">📐 Professor de Matemática (EJA FII)</option>
+                        <option value="professor-cie">🔬 Professor de Ciências (EJA FII)</option>
+                        <option value="professor-hist">🏛️ Professor de História (EJA FII)</option>
+                        <option value="professor-geo">🗺️ Professor de Geografia (EJA FII)</option>
+                        <option value="professor-artes">🎨 Professor de Artes</option>
+                        <option value="professor-musica">🎵 Professor de Música</option>
+                        <option value="professor-ingles">🌎 Professor de Inglês</option>
+                        <option value="professor-ef">🏃 Professor de Ed. Física</option>
+                        <option value="coordenacao">📚 Coordenação Pedagógica</option>
+                        <option value="secretaria">📁 Secretaria Escolar</option>
+                        <option value="vice-direcao">👔 Vice-Direção</option>
+                        <option value="direcao">👔 Direção</option>
+                        <option value="admin">🛡️ Administrador Master</option>
                   </select>
                 </div>
                 <div>
@@ -1800,10 +1805,17 @@
     const DISCIPLINAS_LIST = ['LP', 'MAT', 'CIE', 'HIST', 'GEO', 'ING', 'EDFIS', 'ARTE', 'MUSICA'];
 
     const CARGO_DISCIPLINAS = {
-      'professor-regente': ['LP', 'MAT', 'CIE', 'HIST', 'GEO'],
-      'professor-artes': ['ARTE'], 'professor-musica': ['MUSICA'],
-      'professor-ingles': ['ING'], 'professor-ef': ['EDFIS']
-    };
+        'professor-regente': ['LP', 'MAT', 'CIE', 'HIST', 'GEO'],
+        'professor-lp': ['LP'],
+        'professor-mat': ['MAT'],
+        'professor-cie': ['CIE'],
+        'professor-hist': ['HIST'],
+        'professor-geo': ['GEO'],
+        'professor-artes': ['ARTE'],
+        'professor-musica': ['MUSICA'],
+        'professor-ingles': ['ING'],
+        'professor-ef': ['EDFIS']
+      };
 
     const STATUS_MAP = {
       'ATIVO': { label: '✅ Ativo', class: 'concluido' },
@@ -1957,11 +1969,23 @@
 
     function getProfessorDisciplina(tipo) {
       if (!tipo) return null;
-      const t = tipo.toUpperCase().trim();
-      const mapa = { 'ARTE': 'ARTE', 'ARTES': 'ARTE', 'MÚSICA': 'MUSICA', 'MUSICA': 'MUSICA', 'INGLÊS': 'ING', 'INGLES': 'ING', 'EDUCAÇÃO FÍSICA': 'EDFIS', 'EDUCACAO FISICA': 'EDFIS', 'EDUCAÇÃO FISICA': 'EDFIS', 'EF': 'EDFIS', 'ED. FÍSICA': 'EDFIS', 'ED. FISICA': 'EDFIS' };
-      for (const [k, v] of Object.entries(mapa)) if (t.includes(k) || t === k) return v;
+      const t = String(tipo).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
       if (t === 'REGENTE' || t === 'PROFESSOR REGENTE') return null;
-      for (const [disc, nome] of Object.entries(DISCIPLINAS)) if (t.includes(disc) || t === nome.toUpperCase()) return disc;
+
+      const mapa = {
+        'PORTUG': 'LP', 'LP': 'LP',
+        'MATEM': 'MAT', 'MAT': 'MAT',
+        'CIENC': 'CIE', 'CIE': 'CIE',
+        'HISTOR': 'HIST', 'HIST': 'HIST',
+        'GEOG': 'GEO', 'GEO': 'GEO',
+        'ARTE': 'ARTE', 'ARTES': 'ARTE',
+        'MUSIC': 'MUSICA',
+        'INGL': 'ING', 'ING': 'ING',
+        'FISIC': 'EDFIS', 'EF': 'EDFIS', 'EDFIS': 'EDFIS'
+      };
+      for (const [k, v] of Object.entries(mapa)) {
+        if (t === k || t.includes(k)) return v;
+      }
       return null;
     }
 
@@ -2252,6 +2276,11 @@
       'secretaria': { titulo: '📁 Secretaria Escolar', cores: 'secretaria' },
       'coordenacao': { titulo: '📚 Coordenação Pedagógica', cores: 'coordenacao' },
       'professor-regente': { titulo: '👨‍🏫 Professor Regente', cores: 'professor' },
+      'professor-lp': { titulo: '📖 Prof. Língua Portuguesa', cores: 'especialista' },
+      'professor-mat': { titulo: '📐 Prof. Matemática', cores: 'especialista' },
+      'professor-cie': { titulo: '🔬 Prof. Ciências', cores: 'especialista' },
+      'professor-hist': { titulo: '🏛️ Prof. História', cores: 'especialista' },
+      'professor-geo': { titulo: '🗺️ Prof. Geografia', cores: 'especialista' },
       'professor-artes': { titulo: '🎨 Professor de Artes', cores: 'especialista' },
       'professor-musica': { titulo: '🎵 Professor de Música', cores: 'especialista' },
       'professor-ingles': { titulo: '🌎 Professor de Inglês', cores: 'especialista' },
@@ -2587,7 +2616,8 @@
           return false;
         }
         currentUser.professorData = prof;
-        currentUser.disciplina = getProfessorDisciplina(prof.tipo);
+        const discCargo = (CARGO_DISCIPLINAS[cargoNorm]?.length === 1) ? CARGO_DISCIPLINAS[cargoNorm][0] : null;
+        currentUser.disciplina = discCargo || getProfessorDisciplina(prof.tipo);
         currentUser.turmas = obterTurmasDoProfessorLogado(prof, currentUser.nome);
         turmaSelecionada = currentUser.turmas[0] || null;
       }
@@ -3705,7 +3735,7 @@ function gerarRelatorioCompletoSecretaria() {
 
     function isProfessorEspecialista(tipo) {
       const disc = getProfessorDisciplina(tipo);
-      return ['ARTE', 'MUSICA', 'ING', 'EDFIS'].includes(disc);
+      return ['ARTE', 'MUSICA', 'ING', 'EDFIS', 'LP', 'MAT', 'CIE', 'HIST', 'GEO'].includes(disc);
     }
 
     function getDestinatariosPorGrupo(codigoGrupo) {
