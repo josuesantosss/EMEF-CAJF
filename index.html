@@ -2141,13 +2141,34 @@
       }
     }
 
+    function obterTurmasDoProfessorLogado(prof, nomeProf) {
+      const set = new Set();
+      if (prof && typeof getTurmasByProfessor === 'function') {
+        (getTurmasByProfessor(prof.id) || []).forEach(t => {
+          const nome = typeof t === 'string' ? t : (t?.turma || t?.nome || t?.Turma || '');
+          if (nome) set.add(normalizarTurma(nome));
+        });
+      }
+      if (typeof dadosPlanilha !== 'undefined' && Array.isArray(dadosPlanilha?.atribuicoes)) {
+        const idAlvo = String(prof?.id || '').trim();
+        const nomeAlvo = normalizarNome(nomeProf || prof?.nome || '');
+        dadosPlanilha.atribuicoes.forEach(r => {
+          const idL = String(r.ID_Professor || r.id_professor || '').trim();
+          const nomeL = normalizarNome(r.Nome_Professor || r.Professor || r.nome_professor || '');
+          const turmaL = normalizarTurma(r.Turma || r.turma || '');
+          if (turmaL && ((idAlvo && idL === idAlvo) || (nomeAlvo && nomeL === nomeAlvo))) {
+            set.add(turmaL);
+          }
+        });
+      }
+      return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    }
+
     function navegar(sec, sub = null) {
       toggleSidebarMobile(false);
 
-      // 1. Garante que o appShell está visível
       document.getElementById('appShell')?.classList.remove('hidden');
 
-      // 2. Esconde todas as áreas principais conhecidas
       const todasAreas = ['secretariaArea', 'professorArea', 'coordenadorArea', 'coordenacaoArea', 'direcaoArea', 'arquivosArea', 'agendaArea'];
       todasAreas.forEach(id => {
         const el = document.getElementById(id);
@@ -2157,19 +2178,16 @@
         }
       });
 
-      // 3. Define subseção padrão
       const subEfetiva = sub || (
         sec === 'secretaria' ? 'dashboard' :
         sec === 'professor' ? 'presencas' :
         sec === 'coordenacao' ? 'visao' : ''
       );
 
-      // 4. Marca item ativo na barra lateral
       document.querySelectorAll('#sidebarNav .nav-item').forEach(b => b.classList.remove('active'));
       const navId = subEfetiva ? `nav-${sec}-${subEfetiva}` : `nav-${sec}`;
       document.getElementById(navId)?.classList.add('active');
 
-      // 5. Exibe o contêiner principal correspondente
       const mapaSec = {
         secretaria: ['secretariaArea'],
         professor: ['professorArea'],
@@ -2190,7 +2208,6 @@
         }
       });
 
-      // Garante que nenhum ancestral direto dentro do appShell esteja escondido
       if (areaAberta) {
         let pai = areaAberta.parentElement;
         while (pai && pai.id !== 'appShell' && pai !== document.body) {
@@ -2201,14 +2218,14 @@
 
       salvarSessao(sec, subEfetiva);
 
-      // 6. Ativa subseção e carrega dados
       if (sec === 'secretaria') {
         toggleSecretaria(subEfetiva, null);
         executarSeguro(() => inicializarDadosSecretaria());
       } else if (sec === 'professor') {
-        toggleSection(subEfetiva, null);
+        activeSection = subEfetiva;
         executarSeguro(() => carregarDisciplinasProfessor());
         executarSeguro(() => renderMinhasTurmas());
+        toggleSection(subEfetiva, null);
       } else if (sec === 'coordenacao') {
         toggleCoordenacao(subEfetiva, null);
         executarSeguro(() => carregarProfessoresAtribuicao());
@@ -2230,17 +2247,36 @@
     }
 
     function toggleSection(section, event) {
-      document.querySelectorAll('#professorArea .toggle-section').forEach(el => {
-        el.classList.add('hidden');
-        el.style.display = '';
-      });
-      const alvo = document.getElementById(`section-${section}`);
+      const areaProf = document.getElementById('professorArea');
+      if (areaProf) {
+        // Esconde qualquer subseção conhecida dentro de #professorArea
+        ['presencas', 'conteudos', 'notas', 'observacoes', 'relatorios'].forEach(secNome => {
+          const el = document.getElementById(`section-${secNome}`) || document.getElementById(`professor-${secNome}`);
+          if (el) {
+            el.classList.add('hidden');
+            el.style.display = '';
+          }
+        });
+        areaProf.querySelectorAll('.toggle-section, .section-container').forEach(el => {
+          el.classList.add('hidden');
+          el.style.display = '';
+        });
+      }
+
+      const alvo = document.getElementById(`section-${section}`) || document.getElementById(`professor-${section}`);
       if (alvo) {
         alvo.classList.remove('hidden');
         alvo.style.display = 'block';
       }
       activeSection = section;
+
+      // Garante que exista uma turma selecionada antes de carregar os dados
+      if (!turmaSelecionada && Array.isArray(currentUser.turmas) && currentUser.turmas.length) {
+        const primeira = currentUser.turmas[0];
+        turmaSelecionada = typeof primeira === 'string' ? primeira : (primeira?.turma || primeira?.nome || '');
+      }
       if (!turmaSelecionada) return;
+
       if (section === 'presencas') executarSeguro(() => carregarPresenca());
       if (section === 'conteudos') executarSeguro(() => carregarConteudos());
       if (section === 'observacoes') executarSeguro(() => carregarObservacoes());
@@ -2308,18 +2344,35 @@
       };
 
       if (cargoNorm.startsWith('professor')) {
-        const prof = (escolaData.professores || []).find(p => normalizarNome(p.nome) === normalizarNome(currentUser.nome));
+        const listaProfs = Array.isArray(escolaData?.professores) ? escolaData.professores : [];
+        let prof = listaProfs.find(p => normalizarNome(p.nome) === normalizarNome(currentUser.nome));
+
+        // Fallback caso o professor esteja em dadosPlanilha.professores
+        if (!prof && Array.isArray(dadosPlanilha?.professores)) {
+          const raw = dadosPlanilha.professores.find(r =>
+            normalizarNome(r.Nome_Professor || r.Nome || r.Professor || '') === normalizarNome(currentUser.nome)
+          );
+          if (raw) {
+            prof = {
+              id: String(raw.ID_Professor || raw.ID || '').trim(),
+              nome: currentUser.nome,
+              tipo: String(raw.Tipo || raw.Disciplina || 'Regente').trim()
+            };
+          }
+        }
+
         if (!prof) {
           if (!silencioso) alert('⚠️ Professor autenticado, mas o nome não foi encontrado na aba PROFESSORES.');
           return false;
         }
         currentUser.professorData = prof;
         currentUser.disciplina = getProfessorDisciplina(prof.tipo);
-        currentUser.turmas = getTurmasByProfessor(prof.id);
+        currentUser.turmas = obterTurmasDoProfessorLogado(prof, currentUser.nome);
         if (!currentUser.turmas.length) {
-          if (!silencioso) alert('⚠️ Nenhuma turma atribuída a este professor.');
+          if (!silencioso) alert('⚠️ Nenhuma turma atribuída a este professor na aba ATRIBUICOES.');
           return false;
         }
+        turmaSelecionada = currentUser.turmas[0];
       }
 
       const titulo = (cargoNorm.startsWith('professor') && currentUser.disciplina)
@@ -5509,6 +5562,10 @@
       const areaProf = document.getElementById('professorArea');
       if (!areaProf) return;
 
+      if ((!currentUser.turmas || !currentUser.turmas.length) && currentUser.nome) {
+        currentUser.turmas = obterTurmasDoProfessorLogado(currentUser.professorData, currentUser.nome);
+      }
+
       const turmas = [...new Set(
         (currentUser.turmas || [])
           .map(t => typeof t === 'string' ? t.trim() : String(t?.turma || t?.nome || t?.Turma || t?.Nome || '').trim())
@@ -5529,7 +5586,7 @@
       const usuarioAtual = currentUser.nome || '';
 
       const opcoes = turmas.map(t => {
-        const alunosTurma = (db.turmas?.[normalizarTurma(t)] || []).length;
+        const alunosTurma = Array.isArray(db?.turmas?.[normalizarTurma(t)]) ? db.turmas[normalizarTurma(t)].length : 0;
         const selected = t === turmaSelecionada ? 'selected' : '';
         return `<option value="${escapeHtml(t)}" ${selected}>${escapeHtml(t)}${alunosTurma ? ` (${alunosTurma} alunos)` : ''}</option>`;
       }).join('');
@@ -5543,10 +5600,14 @@
           selectEl.dataset.usuario = usuarioAtual;
         }
         selectEl.value = turmaSelecionada;
-        if (mudou && !_bloqueioLoopTurma && typeof selecionarTurma === 'function') {
+        if (!_bloqueioLoopTurma) {
           _bloqueioLoopTurma = true;
-          try { selecionarTurma(turmaSelecionada); }
-          finally { _bloqueioLoopTurma = false; }
+          try {
+            if (typeof selecionarTurma === 'function') selecionarTurma(turmaSelecionada);
+            toggleSection(activeSection || 'presencas', null);
+          } finally {
+            _bloqueioLoopTurma = false;
+          }
         }
         return;
       }
@@ -5599,10 +5660,14 @@
         }
       }
 
-      if (inserido && !_bloqueioLoopTurma && typeof selecionarTurma === 'function') {
+      if (inserido && !_bloqueioLoopTurma) {
         _bloqueioLoopTurma = true;
-        try { selecionarTurma(turmaSelecionada); }
-        finally { _bloqueioLoopTurma = false; }
+        try {
+          if (typeof selecionarTurma === 'function') selecionarTurma(turmaSelecionada);
+          toggleSection(activeSection || 'presencas', null);
+        } finally {
+          _bloqueioLoopTurma = false;
+        }
       }
     }
 
@@ -5613,9 +5678,8 @@
         turmaSelecionada = turma;
         if (typeof selecionarTurma === 'function') {
           selecionarTurma(turma);
-        } else {
-          toggleSection(activeSection, null);
         }
+        toggleSection(activeSection || 'presencas', null);
       } finally {
         _bloqueioLoopTurma = false;
       }
