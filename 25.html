@@ -5048,8 +5048,8 @@
       }
     }
 
- // ==================== [BLOCO 28D] COORDENAÇÃO: SALAS (4 DROPDOWNS) & GESTÃO DE PROFESSORES ====================
-    let salasExtrasCoord = new Set();
+// ==================== [BLOCO 28D] COORDENAÇÃO: SALAS (4 DROPDOWNS + PERÍODO + SALVAR POR SALA) & GESTÃO DE PROFESSORES ====================
+    let salasExtrasCoord = new Map(); // Map<salaNorm, periodo>
 
     function paraListaSegura(val) {
       if (!val) return [];
@@ -5065,13 +5065,23 @@
       return [];
     }
 
+    function normalizarPeriodoSala(periodoRaw) {
+      const p = String(periodoRaw || '')
+        .toUpperCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+      if (p.startsWith('MANH')) return 'MANHÃ';
+      if (p.startsWith('TARD')) return 'TARDE';
+      if (p.startsWith('NOIT') || p.startsWith('NOTUR')) return 'NOITE';
+      return '';
+    }
+
     function obterTodasTurmasEscolaOrdenadas() {
       const setTurmas = new Set();
 
-      // Salas recém-cadastradas na sessão atual
-      salasExtrasCoord.forEach(t => { if (t) setTurmas.add(t); });
+      salasExtrasCoord.forEach((_, t) => { if (t) setTurmas.add(t); });
 
-      // 1) Chaves de db.turmas
       if (typeof db !== 'undefined' && db?.turmas && typeof db.turmas === 'object') {
         Object.keys(db.turmas).forEach(t => {
           const norm = normalizarTurma(t);
@@ -5079,7 +5089,6 @@
         });
       }
 
-      // 2) Chaves e itens de escolaData.turmas e escolaData.alunos (sejam Array ou Objeto por turma)
       if (typeof escolaData !== 'undefined' && escolaData) {
         if (escolaData.turmas && typeof escolaData.turmas === 'object' && !Array.isArray(escolaData.turmas)) {
           Object.keys(escolaData.turmas).forEach(k => {
@@ -5106,7 +5115,6 @@
         });
       }
 
-      // 3) dadosPlanilha (abas brutas)
       if (typeof dadosPlanilha !== 'undefined' && dadosPlanilha) {
         paraListaSegura(dadosPlanilha.turmas).forEach(r => {
           const nome = typeof r === 'string' ? r : (r?.Turma || r?.turma || r?.Nome || r?.nome || r?.Sala || Object.values(r || {})[0] || '');
@@ -5155,7 +5163,6 @@
     function obterListaCompletaProfessoresEscola() {
       const mapa = new Map();
 
-      // Lê da aba PROFESSORES bruta
       if (typeof dadosPlanilha !== 'undefined' && dadosPlanilha) {
         paraListaSegura(dadosPlanilha.professores).forEach((r, idx) => {
           const nome = String(
@@ -5186,7 +5193,6 @@
         });
       }
 
-      // Complementa com escolaData.professores
       if (typeof escolaData !== 'undefined' && escolaData) {
         paraListaSegura(escolaData.professores).forEach((p, idx) => {
           const nome = String(p.nome || p.Nome_Professor || p.Nome || '').trim().toUpperCase();
@@ -5220,13 +5226,15 @@
           const nomeProf = String(r.Nome_Professor || r.Professor || r.nome_professor || '').trim().toUpperCase();
           const idProf = String(r.ID_Professor || r.id_professor || '').trim();
           const tipo = String(r.Tipo || r.tipo || '').trim();
-          if (turma && (nomeProf || idProf)) {
+          const periodo = normalizarPeriodoSala(r.Periodo || r.Período || r.periodo || r.Turno || r.turno || '');
+          if (turma && (nomeProf || idProf || periodo)) {
             lista.push({
               idProf,
               nomeProf,
               tipo,
               categoria: normalizarCategoriaProfessorCoord(tipo),
-              turma
+              turma,
+              periodo
             });
           }
         });
@@ -5234,7 +5242,23 @@
       return lista;
     }
 
-    // Stubs de compatibilidade
+    function obterPeriodoSalvoDaSala(salaNorm, atribsSala) {
+      if (salasExtrasCoord.has(salaNorm) && salasExtrasCoord.get(salaNorm)) {
+        return salasExtrasCoord.get(salaNorm);
+      }
+      const comPeriodoAtrib = (atribsSala || []).find(a => a.periodo);
+      if (comPeriodoAtrib?.periodo) return comPeriodoAtrib.periodo;
+
+      const alunoDaSala = (dadosPlanilha.alunos || []).find(a =>
+        normalizarTurma(a.Turma || a.turma || '') === salaNorm &&
+        normalizarPeriodoSala(a.Periodo || a.Período || a.Turno || '')
+      );
+      if (alunoDaSala) {
+        return normalizarPeriodoSala(alunoDaSala.Periodo || alunoDaSala.Período || alunoDaSala.Turno || '');
+      }
+      return '';
+    }
+
     function carregarTurmasSelect() {}
     function renderAtribuicoesList() {}
 
@@ -5270,31 +5294,47 @@
       };
 
       const cards = todasSalas.map(sala => {
-        const qtdAlunos = Array.isArray(db?.turmas?.[sala]) ? db.turmas[sala].length : 0;
+        const qtdAlunos = Array.isArray(escolaData?.alunos?.[sala]) ? escolaData.alunos[sala].length
+                        : (Array.isArray(db?.turmas?.[sala]) ? db.turmas[sala].length : 0);
         const atribsSala = atribuicoes.filter(a => a.turma === sala);
+        const periodoAtual = obterPeriodoSalvoDaSala(sala, atribsSala);
 
-        const atribRegente = atribsSala.find(a => a.categoria === 'REGENTE');
-        const atribArte = atribsSala.find(a => a.categoria === 'ARTE');
-        const atribIngles = atribsSala.find(a => a.categoria === 'INGLES');
-        const atribEdFis = atribsSala.find(a => a.categoria === 'EDFIS');
+        const atribRegente = atribsSala.find(a => a.categoria === 'REGENTE' && (a.idProf || a.nomeProf));
+        const atribArte = atribsSala.find(a => a.categoria === 'ARTE' && (a.idProf || a.nomeProf));
+        const atribIngles = atribsSala.find(a => a.categoria === 'INGLES' && (a.idProf || a.nomeProf));
+        const atribEdFis = atribsSala.find(a => a.categoria === 'EDFIS' && (a.idProf || a.nomeProf));
 
         if (filtro) {
-          const textoSala = `${sala} ${atribsSala.map(a => a.nomeProf).join(' ')}`.toLowerCase();
+          const textoSala = `${sala} ${periodoAtual} ${atribsSala.map(a => a.nomeProf).join(' ')}`.toLowerCase();
           if (!textoSala.includes(filtro)) return '';
         }
 
         return `<div class="card-sala-atrib bg-white border-2 border-slate-200 hover:border-indigo-300 rounded-2xl p-4 shadow-xs space-y-3 transition" data-sala="${escapeHtml(sala)}">
-          <div class="flex items-center justify-between border-b pb-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
             <div class="flex items-center gap-2">
               <span class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center">🏫</span>
               <div>
-                <h4 class="font-bold text-sm text-slate-800">${escapeHtml(sala)}</h4>
+                <h4 class="font-bold text-sm text-slate-800">${escapeHtml(labelTurma(sala))}</h4>
                 <span class="text-[11px] text-slate-500">${qtdAlunos} aluno(s) matriculado(s)</span>
               </div>
             </div>
-            ${salasExtrasCoord.has(sala) && qtdAlunos === 0 ? `
-              <button type="button" onclick="removerSalaTemporariaCoord('${escapeHtml(sala)}')" title="Remover sala vazia" class="text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg text-xs font-bold">✕</button>
-            ` : ''}
+
+            <div class="flex items-center gap-2">
+              <!-- Dropdown Período da Turma -->
+              <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
+                <label class="text-[11px] font-bold text-slate-600 whitespace-nowrap">⏰ Período:</label>
+                <select data-sala="${escapeHtml(sala)}" class="sel-periodo-sala text-xs font-bold text-indigo-800 bg-transparent outline-none cursor-pointer">
+                  <option value="">-- Selecione --</option>
+                  <option value="MANHÃ" ${periodoAtual === 'MANHÃ' ? 'selected' : ''}>🌅 Manhã</option>
+                  <option value="TARDE" ${periodoAtual === 'TARDE' ? 'selected' : ''}>☀️ Tarde</option>
+                  <option value="NOITE" ${periodoAtual === 'NOITE' ? 'selected' : ''}>🌙 Noite</option>
+                </select>
+              </div>
+
+              ${salasExtrasCoord.has(sala) && qtdAlunos === 0 ? `
+                <button type="button" onclick="removerSalaTemporariaCoord('${escapeHtml(sala)}')" title="Remover sala vazia" class="text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg text-xs font-bold">✕</button>
+              ` : ''}
+            </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -5338,6 +5378,17 @@
               </select>
             </div>
           </div>
+
+          <!-- Rodapé do Card com Botão Salvar Individual da Sala -->
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+            <span class="text-[11px] text-slate-400">
+              ${periodoAtual ? `Período atual: <b class="text-slate-600">${escapeHtml(periodoAtual)}</b>` : 'Período não definido'}
+            </span>
+            <button type="button" onclick="salvarAtribuicaoSalaIndividual('${escapeHtml(sala)}', this)"
+                    class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition">
+              💾 Salvar Sala
+            </button>
+          </div>
         </div>`;
       }).filter(Boolean);
 
@@ -5347,49 +5398,11 @@
         : '<div class="col-span-full bg-white border rounded-2xl p-8 text-center text-xs text-slate-400">Nenhuma sala encontrada. Clique em <b>➕ Cadastrar Nova Sala</b> acima para adicionar.</div>';
     }
 
-    function abrirModalNovaSalaCoord() {
-      document.getElementById('formNovaSalaCoord')?.reset();
-      document.getElementById('modalNovaSalaCoord')?.classList.add('active');
-      setTimeout(() => document.getElementById('inputNovaSalaNome')?.focus(), 80);
-    }
-
-    async function confirmarNovaSalaCoordSubmit(e) {
-      e.preventDefault();
-      const nomeRaw = document.getElementById('inputNovaSalaNome')?.value || '';
-      const periodo = document.getElementById('inputNovaSalaPeriodo')?.value || '';
-      const salaNorm = normalizarTurma(nomeRaw);
-      if (!salaNorm) return;
-
-      const btn = document.getElementById('btnSalvarNovaSalaCoord');
-      btn.disabled = true;
-      btn.textContent = '⏳ Criando...';
-
-      salasExtrasCoord.add(salaNorm);
-      if (!db.turmas) db.turmas = {};
-      if (!db.turmas[salaNorm]) db.turmas[salaNorm] = [];
-
-      try {
-        await enviarParaGAS('cadastrarSalaCoord', { turma: salaNorm, periodo });
-      } catch (err) {}
-
-      btn.disabled = false;
-      btn.textContent = '✅ Criar Sala';
-      fecharModal('modalNovaSalaCoord');
-      renderizarCardsSalasAtribuicao();
-      mostrarToast(`✅ Sala "${salaNorm}" adicionada! Selecione os professores e clique em Salvar Atribuições.`, 'success');
-    }
-
-    function removerSalaTemporariaCoord(sala) {
-      salasExtrasCoord.delete(sala);
-      renderizarCardsSalasAtribuicao();
-    }
-
-    async function salvarTodasAtribuicoesPorSala() {
-      const selects = Array.from(document.querySelectorAll('.sel-atrib-sala'));
-      if (!selects.length) return;
-
-      const todosProfs = obterListaCompletaProfessoresEscola();
-      const mapaProfs = new Map(todosProfs.map(p => [String(p.id), p]));
+    function coletarRegistrosDoCardSala(cardEl, mapaProfs) {
+      if (!cardEl) return [];
+      const sala = cardEl.dataset.sala;
+      const periodo = normalizarPeriodoSala(cardEl.querySelector('.sel-periodo-sala')?.value || '');
+      const selects = Array.from(cardEl.querySelectorAll('.sel-atrib-sala'));
 
       const tipoPorCategoria = {
         REGENTE: 'Regente',
@@ -5401,9 +5414,8 @@
       const registros = [];
       selects.forEach(sel => {
         const profId = sel.value;
-        const sala = sel.dataset.sala;
         const cat = sel.dataset.categoria;
-        if (!profId || !sala) return;
+        if (!profId) return;
 
         const prof = mapaProfs.get(String(profId));
         if (!prof) return;
@@ -5413,11 +5425,122 @@
           Nome_Professor: prof.nome,
           Tipo: tipoPorCategoria[cat] || prof.tipo || 'Regente',
           Turma: sala,
+          Periodo: periodo,
           Vinculo: prof.vinculo,
           Etnia: prof.etnia,
           Telefone: prof.telefone,
           Email: prof.email
         });
+      });
+
+      // Se o usuário definiu apenas o Período da sala sem atribuir professores ainda, registra o período da turma
+      if (!registros.length && periodo) {
+        registros.push({
+          ID_Professor: '',
+          Nome_Professor: '',
+          Tipo: 'PERIODO_SALA',
+          Turma: sala,
+          Periodo: periodo,
+          Vinculo: '',
+          Etnia: '',
+          Telefone: '',
+          Email: ''
+        });
+      }
+
+      return registros;
+    }
+
+    async function salvarAtribuicaoSalaIndividual(sala, btnEl = null) {
+      const cardEl = Array.from(document.querySelectorAll('.card-sala-atrib')).find(c => c.dataset.sala === sala);
+      if (!cardEl) return;
+
+      const todosProfs = obterListaCompletaProfessoresEscola();
+      const mapaProfs = new Map(todosProfs.map(p => [String(p.id), p]));
+      const periodoEscolhido = normalizarPeriodoSala(cardEl.querySelector('.sel-periodo-sala')?.value || '');
+      const registros = coletarRegistrosDoCardSala(cardEl, mapaProfs);
+
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = '⏳ Salvando...';
+      }
+
+      try {
+        const res = await enviarParaGAS('salvarAtribuicaoSalaUnica', {
+          turma: sala,
+          periodo: periodoEscolhido,
+          registros
+        });
+
+        if (res && res.success) {
+          if (periodoEscolhido) salasExtrasCoord.set(sala, periodoEscolhido);
+          await carregarDadosPlanilha();
+          carregarProfessoresAtribuicao();
+          if (typeof renderVisaoGeralTurmas === 'function') renderVisaoGeralTurmas();
+          mostrarToast(`✅ Atribuição da sala ${labelTurma(sala)}${periodoEscolhido ? ` (${periodoEscolhido})` : ''} salva na planilha!`, 'success');
+        } else {
+          mostrarToast('❌ ' + (res?.error || 'Erro ao salvar atribuição da sala.'), 'error');
+        }
+      } catch (err) {
+        mostrarToast('❌ Erro: ' + err.message, 'error');
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = '💾 Salvar Sala';
+        }
+      }
+    }
+
+    function abrirModalNovaSalaCoord() {
+      document.getElementById('formNovaSalaCoord')?.reset();
+      document.getElementById('modalNovaSalaCoord')?.classList.add('active');
+      setTimeout(() => document.getElementById('inputNovaSalaNome')?.focus(), 80);
+    }
+
+    async function confirmarNovaSalaCoordSubmit(e) {
+      e.preventDefault();
+      const nomeRaw = document.getElementById('inputNovaSalaNome')?.value || '';
+      const periodoRaw = document.getElementById('inputNovaSalaPeriodo')?.value || '';
+      const salaNorm = normalizarTurma(nomeRaw);
+      const periodoNorm = normalizarPeriodoSala(periodoRaw);
+      if (!salaNorm) return;
+
+      const btn = document.getElementById('btnSalvarNovaSalaCoord');
+      btn.disabled = true;
+      btn.textContent = '⏳ Criando...';
+
+      salasExtrasCoord.set(salaNorm, periodoNorm);
+      if (!db.turmas) db.turmas = {};
+      if (!db.turmas[salaNorm]) db.turmas[salaNorm] = [];
+
+      try {
+        await enviarParaGAS('cadastrarSalaCoord', { turma: salaNorm, periodo: periodoNorm });
+      } catch (err) {}
+
+      btn.disabled = false;
+      btn.textContent = '✅ Criar Sala';
+      fecharModal('modalNovaSalaCoord');
+      renderizarCardsSalasAtribuicao();
+      mostrarToast(`✅ Sala "${salaNorm}" adicionada! Selecione os professores/período e clique em Salvar Sala.`, 'success');
+    }
+
+    function removerSalaTemporariaCoord(sala) {
+      salasExtrasCoord.delete(sala);
+      renderizarCardsSalasAtribuicao();
+    }
+
+    async function salvarTodasAtribuicoesPorSala() {
+      const cards = Array.from(document.querySelectorAll('.card-sala-atrib'));
+      if (!cards.length) return;
+
+      const todosProfs = obterListaCompletaProfessoresEscola();
+      const mapaProfs = new Map(todosProfs.map(p => [String(p.id), p]));
+
+      const registros = [];
+      cards.forEach(cardEl => {
+        const p = normalizarPeriodoSala(cardEl.querySelector('.sel-periodo-sala')?.value || '');
+        if (p) salasExtrasCoord.set(cardEl.dataset.sala, p);
+        registros.push(...coletarRegistrosDoCardSala(cardEl, mapaProfs));
       });
 
       const btn = document.getElementById('btnSalvarTodasSalasCoord');
@@ -5430,7 +5553,7 @@
           await carregarDadosPlanilha();
           carregarProfessoresAtribuicao();
           if (typeof renderVisaoGeralTurmas === 'function') renderVisaoGeralTurmas();
-          mostrarToast(`✅ ${registros.length} atribuição(ões) salva(s) na aba ATRIBUICOES!`, 'success');
+          mostrarToast(`✅ Todas as atribuições e períodos foram salvos na aba ATRIBUICOES!`, 'success');
         } else {
           mostrarToast('❌ ' + (res?.error || 'Erro ao salvar atribuições na planilha.'), 'error');
         }
@@ -5469,7 +5592,7 @@
       tbody.innerHTML = filtrados.map(p => {
         const salas = atribuicoes
           .filter(a => (p.id && String(a.idProf) === String(p.id)) || normalizarNome(a.nomeProf) === normalizarNome(p.nome))
-          .map(a => a.turma);
+          .map(a => a.periodo ? `${a.turma} (${a.periodo})` : a.turma);
         const salasUnicas = [...new Set(salas)];
 
         const ehEfetivo = /efetiv/i.test(p.vinculo);
