@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="app-version" content="v4.1"> 
+  <meta name="app-version" content="v4.2"> 
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
@@ -939,10 +939,15 @@
                   <div>
                     <label class="font-semibold text-slate-600 block mb-1">Categoria *</label>
                     <select id="coordNovoProfTipo" required class="w-full border rounded-lg px-2.5 py-2 bg-white outline-none focus:border-indigo-500">
-                      <option value="Regente">📘 Professor Regente</option>
-                      <option value="Arte">🎨 Professor de Artes</option>
-                      <option value="Inglês">🌎 Professor de Inglês</option>
-                      <option value="Educação Física">🏃 Professor de Edu. Física</option>
+                          <option value="Regente">📘 Professor Regente</option>
+                          <option value="Língua Portuguesa">📖 Língua Portuguesa</option>
+                          <option value="Matemática">📐 Matemática</option>
+                          <option value="Ciências">🔬 Ciências</option>
+                          <option value="História">🏛️ História</option>
+                          <option value="Geografia">🗺️ Geografia</option>
+                          <option value="Arte">🎨 Professor de Artes</option>
+                          <option value="Inglês">🌎 Professor de Inglês</option>
+                          <option value="Educação Física">🏃 Professor de Edu. Física</option>
                     </select>
                   </div>
                   <div>
@@ -4821,7 +4826,7 @@ function gerarRelatorioCompletoSecretaria() {
       }
     }
 
-// ==================== [BLOCO 28D] COORDENAÇÃO: SALAS (4 DROPDOWNS + PERÍODO + SALVAR POR SALA) & GESTÃO DE PROFESSORES ====================
+// ==================== [BLOCO 28D] COORDENAÇÃO: SALAS (4 DROPDOWNS / 7 PARA EJA FII + PERÍODO) & PROFESSORES ====================
     let salasExtrasCoord = new Map(); // Map<salaNorm, periodo>
 
     function paraListaSegura(val) {
@@ -4848,6 +4853,10 @@ function gerarRelatorioCompletoSecretaria() {
       if (p.startsWith('TARD')) return 'TARDE';
       if (p.startsWith('NOIT') || p.startsWith('NOTUR')) return 'NOITE';
       return '';
+    }
+
+    function isSalaEjaFII(sala) {
+      return /EJAFII/.test(normalizarTurma(sala));
     }
 
     function obterTodasTurmasEscolaOrdenadas() {
@@ -4915,6 +4924,11 @@ function gerarRelatorioCompletoSecretaria() {
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .trim();
+      if (t.includes('PORTUG') || t === 'LP') return 'LP';
+      if (t.includes('MATEM') || t === 'MAT') return 'MAT';
+      if (t.includes('CIENC') || t === 'CIE') return 'CIE';
+      if (t.includes('HISTOR') || t === 'HIST') return 'HIST';
+      if (t.includes('GEOG') || t === 'GEO') return 'GEO';
       if (t.includes('ARTE')) return 'ARTE';
       if (t.includes('INGL')) return 'INGLES';
       if (t.includes('FISIC') || t === 'EF' || t === 'EDFIS') return 'EDFIS';
@@ -4925,6 +4939,11 @@ function gerarRelatorioCompletoSecretaria() {
     function formatarLabelCategoriaCoord(cat) {
       const mapa = {
         REGENTE: '📘 Regente',
+        LP: '📖 Língua Portuguesa',
+        MAT: '📐 Matemática',
+        CIE: '🔬 Ciências',
+        HIST: '🏛️ História',
+        GEO: '🗺️ Geografia',
         ARTE: '🎨 Artes',
         INGLES: '🌎 Inglês',
         EDFIS: '🏃 Edu. Física',
@@ -5050,10 +5069,22 @@ function gerarRelatorioCompletoSecretaria() {
       const atribuicoes = obterAtribuicoesAtuaisPlanilha();
       const filtro = (document.getElementById('coordFiltroSalasAtrib')?.value || '').toLowerCase().trim();
 
-      const profsRegentes = todosProfs.filter(p => p.categoria === 'REGENTE');
-      const profsArtes = todosProfs.filter(p => p.categoria === 'ARTE');
-      const profsIngles = todosProfs.filter(p => p.categoria === 'INGLES');
-      const profsEdFis = todosProfs.filter(p => p.categoria === 'EDFIS');
+      const camposPadrao = [
+        { cat: 'REGENTE', label: '📘 Professor Regente', placeholder: 'Regente', corTexto: 'text-blue-900', corFoco: 'focus:border-blue-500' },
+        { cat: 'ARTE', label: '🎨 Professor de Artes', placeholder: 'Artes', corTexto: 'text-pink-900', corFoco: 'focus:border-pink-500' },
+        { cat: 'INGLES', label: '🌎 Professor de Inglês', placeholder: 'Inglês', corTexto: 'text-emerald-900', corFoco: 'focus:border-emerald-500' },
+        { cat: 'EDFIS', label: '🏃 Professor de Edu. Física', placeholder: 'Edu. Física', corTexto: 'text-amber-900', corFoco: 'focus:border-amber-500' }
+      ];
+
+      const camposEjaFII = [
+        { cat: 'LP', label: '📖 Língua Portuguesa', placeholder: 'Língua Portuguesa', corTexto: 'text-blue-900', corFoco: 'focus:border-blue-500' },
+        { cat: 'MAT', label: '📐 Matemática', placeholder: 'Matemática', corTexto: 'text-indigo-900', corFoco: 'focus:border-indigo-500' },
+        { cat: 'CIE', label: '🔬 Ciências', placeholder: 'Ciências', corTexto: 'text-teal-900', corFoco: 'focus:border-teal-500' },
+        { cat: 'HIST', label: '🏛️ História', placeholder: 'História', corTexto: 'text-amber-900', corFoco: 'focus:border-amber-500' },
+        { cat: 'GEO', label: '🗺️ Geografia', placeholder: 'Geografia', corTexto: 'text-cyan-900', corFoco: 'focus:border-cyan-500' },
+        { cat: 'INGLES', label: '🌎 Inglês', placeholder: 'Inglês', corTexto: 'text-emerald-900', corFoco: 'focus:border-emerald-500' },
+        { cat: 'ARTE', label: '🎨 Artes', placeholder: 'Artes', corTexto: 'text-pink-900', corFoco: 'focus:border-pink-500' }
+      ];
 
       const montarOptionsCategoria = (listaProfs, atribAtual) => {
         const idAtual = String(atribAtual?.idProf || '').trim();
@@ -5071,16 +5102,28 @@ function gerarRelatorioCompletoSecretaria() {
                         : (Array.isArray(db?.turmas?.[sala]) ? db.turmas[sala].length : 0);
         const atribsSala = atribuicoes.filter(a => a.turma === sala);
         const periodoAtual = obterPeriodoSalvoDaSala(sala, atribsSala);
-
-        const atribRegente = atribsSala.find(a => a.categoria === 'REGENTE' && (a.idProf || a.nomeProf));
-        const atribArte = atribsSala.find(a => a.categoria === 'ARTE' && (a.idProf || a.nomeProf));
-        const atribIngles = atribsSala.find(a => a.categoria === 'INGLES' && (a.idProf || a.nomeProf));
-        const atribEdFis = atribsSala.find(a => a.categoria === 'EDFIS' && (a.idProf || a.nomeProf));
+        const ehFII = isSalaEjaFII(sala);
+        const camposDaSala = ehFII ? camposEjaFII : camposPadrao;
 
         if (filtro) {
-          const textoSala = `${sala} ${periodoAtual} ${atribsSala.map(a => a.nomeProf).join(' ')}`.toLowerCase();
+          const textoSala = `${sala} ${labelTurma(sala)} ${periodoAtual} ${atribsSala.map(a => a.nomeProf).join(' ')}`.toLowerCase();
           if (!textoSala.includes(filtro)) return '';
         }
+
+        const selectsHtml = camposDaSala.map(c => {
+          const atribAtual = atribsSala.find(a => a.categoria === c.cat && (a.idProf || a.nomeProf));
+          const listaCat = todosProfs.filter(p => p.categoria === c.cat);
+          // Fallback: se ainda não houver professores cadastrados na categoria específica do EJA FII, mostra todos os professores
+          const opcoesLista = listaCat.length ? listaCat : todosProfs;
+          return `<div>
+            <label class="block font-bold ${c.corTexto} mb-1">${c.label}</label>
+            <select data-sala="${escapeHtml(sala)}" data-categoria="${c.cat}"
+                    class="sel-atrib-sala w-full border rounded-lg px-2.5 py-2 bg-white text-slate-800 font-medium outline-none ${c.corFoco}">
+              <option value="">-- Selecione ${c.placeholder} --</option>
+              ${montarOptionsCategoria(opcoesLista, atribAtual)}
+            </select>
+          </div>`;
+        }).join('');
 
         return `<div class="card-sala-atrib bg-white border-2 border-slate-200 hover:border-indigo-300 rounded-2xl p-4 shadow-xs space-y-3 transition" data-sala="${escapeHtml(sala)}">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
@@ -5088,12 +5131,11 @@ function gerarRelatorioCompletoSecretaria() {
               <span class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center">🏫</span>
               <div>
                 <h4 class="font-bold text-sm text-slate-800">${escapeHtml(labelTurma(sala))}</h4>
-                <span class="text-[11px] text-slate-500">${qtdAlunos} aluno(s) matriculado(s)</span>
+                <span class="text-[11px] text-slate-500">${qtdAlunos} aluno(s) matriculado(s)${ehFII ? ' • EJA FII' : ''}</span>
               </div>
             </div>
 
             <div class="flex items-center gap-2">
-              <!-- Dropdown Período da Turma -->
               <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
                 <label class="text-[11px] font-bold text-slate-600 whitespace-nowrap">⏰ Período:</label>
                 <select data-sala="${escapeHtml(sala)}" class="sel-periodo-sala text-xs font-bold text-indigo-800 bg-transparent outline-none cursor-pointer">
@@ -5111,48 +5153,9 @@ function gerarRelatorioCompletoSecretaria() {
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <!-- 1. Professor Regente -->
-            <div>
-              <label class="block font-bold text-blue-900 mb-1">📘 Professor Regente</label>
-              <select data-sala="${escapeHtml(sala)}" data-categoria="REGENTE"
-                      class="sel-atrib-sala w-full border rounded-lg px-2.5 py-2 bg-white text-slate-800 font-medium outline-none focus:border-blue-500">
-                <option value="">-- Selecione Regente --</option>
-                ${montarOptionsCategoria(profsRegentes, atribRegente)}
-              </select>
-            </div>
-
-            <!-- 2. Professor de Artes -->
-            <div>
-              <label class="block font-bold text-pink-900 mb-1">🎨 Professor de Artes</label>
-              <select data-sala="${escapeHtml(sala)}" data-categoria="ARTE"
-                      class="sel-atrib-sala w-full border rounded-lg px-2.5 py-2 bg-white text-slate-800 font-medium outline-none focus:border-pink-500">
-                <option value="">-- Selecione Artes --</option>
-                ${montarOptionsCategoria(profsArtes, atribArte)}
-              </select>
-            </div>
-
-            <!-- 3. Professor de Inglês -->
-            <div>
-              <label class="block font-bold text-emerald-900 mb-1">🌎 Professor de Inglês</label>
-              <select data-sala="${escapeHtml(sala)}" data-categoria="INGLES"
-                      class="sel-atrib-sala w-full border rounded-lg px-2.5 py-2 bg-white text-slate-800 font-medium outline-none focus:border-emerald-500">
-                <option value="">-- Selecione Inglês --</option>
-                ${montarOptionsCategoria(profsIngles, atribIngles)}
-              </select>
-            </div>
-
-            <!-- 4. Professor de Educação Física -->
-            <div>
-              <label class="block font-bold text-amber-900 mb-1">🏃 Professor de Edu. Física</label>
-              <select data-sala="${escapeHtml(sala)}" data-categoria="EDFIS"
-                      class="sel-atrib-sala w-full border rounded-lg px-2.5 py-2 bg-white text-slate-800 font-medium outline-none focus:border-amber-500">
-                <option value="">-- Selecione Edu. Física --</option>
-                ${montarOptionsCategoria(profsEdFis, atribEdFis)}
-              </select>
-            </div>
+            ${selectsHtml}
           </div>
 
-          <!-- Rodapé do Card com Botão Salvar Individual da Sala -->
           <div class="flex items-center justify-between pt-2 border-t border-slate-100">
             <span class="text-[11px] text-slate-400">
               ${periodoAtual ? `Período atual: <b class="text-slate-600">${escapeHtml(periodoAtual)}</b>` : 'Período não definido'}
@@ -5179,6 +5182,11 @@ function gerarRelatorioCompletoSecretaria() {
 
       const tipoPorCategoria = {
         REGENTE: 'Regente',
+        LP: 'Língua Portuguesa',
+        MAT: 'Matemática',
+        CIE: 'Ciências',
+        HIST: 'História',
+        GEO: 'Geografia',
         ARTE: 'Arte',
         INGLES: 'Inglês',
         EDFIS: 'Educação Física'
@@ -5206,7 +5214,6 @@ function gerarRelatorioCompletoSecretaria() {
         });
       });
 
-      // Se o usuário definiu apenas o Período da sala sem atribuir professores ainda, registra o período da turma
       if (!registros.length && periodo) {
         registros.push({
           ID_Professor: '',
@@ -5247,7 +5254,7 @@ function gerarRelatorioCompletoSecretaria() {
 
         if (res && res.success) {
           if (periodoEscolhido) salasExtrasCoord.set(sala, periodoEscolhido);
-          await carregarDadosPlanilha();
+          await carregarDadosPlanilha(true);
           carregarProfessoresAtribuicao();
           if (typeof renderVisaoGeralTurmas === 'function') renderVisaoGeralTurmas();
           mostrarToast(`✅ Atribuição da sala ${labelTurma(sala)}${periodoEscolhido ? ` (${periodoEscolhido})` : ''} salva na planilha!`, 'success');
@@ -5283,6 +5290,8 @@ function gerarRelatorioCompletoSecretaria() {
       btn.textContent = '⏳ Criando...';
 
       salasExtrasCoord.set(salaNorm, periodoNorm);
+      if (!escolaData.turmasLabel) escolaData.turmasLabel = {};
+      if (!escolaData.turmasLabel[salaNorm]) escolaData.turmasLabel[salaNorm] = nomeRaw.trim().toUpperCase();
       if (!db.turmas) db.turmas = {};
       if (!db.turmas[salaNorm]) db.turmas[salaNorm] = [];
 
@@ -5294,7 +5303,7 @@ function gerarRelatorioCompletoSecretaria() {
       btn.textContent = '✅ Criar Sala';
       fecharModal('modalNovaSalaCoord');
       renderizarCardsSalasAtribuicao();
-      mostrarToast(`✅ Sala "${salaNorm}" adicionada! Selecione os professores/período e clique em Salvar Sala.`, 'success');
+      mostrarToast(`✅ Sala "${nomeRaw.trim().toUpperCase()}" adicionada! Selecione os professores/período e clique em Salvar Sala.`, 'success');
     }
 
     function removerSalaTemporariaCoord(sala) {
@@ -5323,7 +5332,7 @@ function gerarRelatorioCompletoSecretaria() {
       try {
         const res = await enviarParaGAS('salvarAtribuicoesCompletasSalas', { registros });
         if (res && res.success) {
-          await carregarDadosPlanilha();
+          await carregarDadosPlanilha(true);
           carregarProfessoresAtribuicao();
           if (typeof renderVisaoGeralTurmas === 'function') renderVisaoGeralTurmas();
           mostrarToast(`✅ Todas as atribuições e períodos foram salvos na aba ATRIBUICOES!`, 'success');
@@ -5411,7 +5420,7 @@ function gerarRelatorioCompletoSecretaria() {
 
         if (res && res.success) {
           document.getElementById('formCoordCadastrarProfessor')?.reset();
-          await carregarDadosPlanilha();
+          await carregarDadosPlanilha(true);
           carregarProfessoresAtribuicao();
           mostrarToast(`✅ Professor(a) ${nome} cadastrado(a) como ${vinculo} (${tipo})!`, 'success');
         } else {
@@ -5437,7 +5446,7 @@ function gerarRelatorioCompletoSecretaria() {
         });
 
         if (res && res.success) {
-          await carregarDadosPlanilha();
+          await carregarDadosPlanilha(true);
           carregarProfessoresAtribuicao();
           if (typeof renderVisaoGeralTurmas === 'function') renderVisaoGeralTurmas();
           mostrarToast(`🗑️ Professor(a) ${profNome} removido(a) com sucesso.`, 'info');
@@ -5450,9 +5459,9 @@ function gerarRelatorioCompletoSecretaria() {
     }
 
     async function recarregarAtribuicoesDinamicas() {
-      await carregarDadosPlanilha();
+      await carregarDadosPlanilha(true);
       carregarProfessoresAtribuicao();
-      mostrarToast('🔄 Planilha sincronizada!', 'info');
+      mostrarToast('🔄 BD sincronizado!', 'info');
     }
     
 // ==================== [BLOCO 29] CHAT INTERNO, DIGITANDO (...), POPUPS & NOTIFICAÇÕES ====================
