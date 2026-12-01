@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="app-version" content="v3.19">
+  <meta name="app-version" content="v3.20">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
@@ -638,155 +638,21 @@
           </div>
         </section>
 
-<!-- ==================== [BLOCO 09B] COORDENAÇÃO: SALAS (4 DROPDOWNS) & GESTÃO DE PROFESSORES ==================== -->
-          <div id="coordenacao-atribuicao" class="section-container hidden space-y-6">
-            <!-- Barra Superior: Cadastrar Nova Sala + Salvar Tudo -->
-            <div class="bg-white rounded-2xl border p-5 shadow-xs flex flex-wrap justify-between items-center gap-3">
-              <div>
-                <h3 class="text-lg font-bold text-slate-800">🎯 Atribuição de Salas e Professores</h3>
-                <p class="text-xs text-slate-500">Cadastre novas salas, defina Regente, Artes, Inglês e Educação Física por turma e gerencie o quadro docente.</p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="recarregarAtribuicoesDinamicas()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
-                  🔄 Sincronizar
-                </button>
-                <button type="button" onclick="abrirModalNovaSalaCoord()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition">
-                  <i class="fa-solid fa-plus mr-1"></i> Cadastrar Nova Sala
-                </button>
-                <button type="button" id="btnSalvarTodasSalasCoord" onclick="salvarTodasAtribuicoesPorSala()"
-                        class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition">
-                  💾 Salvar Atribuições na Planilha
-                </button>
-              </div>
-            </div>
-
-            <!-- Filtro Rápido de Salas -->
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <input type="text" id="coordFiltroSalasAtrib" oninput="renderizarCardsSalasAtribuicao()"
-                     placeholder="🔎 Filtrar sala (ex: 3º ANO A) ou nome do professor..."
-                     class="w-full sm:max-w-sm border-2 border-slate-200 focus:border-indigo-500 rounded-xl px-3.5 py-2 text-xs bg-white outline-none">
-              <span id="coordContadorSalasBadge" class="text-xs font-bold text-slate-500">0 sala(s)</span>
-            </div>
-
-            <!-- GRADE DE DIVS POR SALA (CADA SALA COM OS 4 DROPDOWNS) -->
-            <div id="coordGridSalasAtribuicao" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
-
-            <!-- PAINEL DA COORDENAÇÃO: CADASTRAR E EXCLUIR PROFESSORES (EFETIVO OU CONTRATADO) -->
-            <div class="bg-white rounded-2xl border p-5 shadow-xs space-y-4">
-              <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
-                <div>
-                  <h4 class="text-base font-bold text-slate-800">👩‍🏫 Quadro de Professores (Cadastrar / Excluir)</h4>
-                  <p class="text-xs text-slate-500">Cadastre ou remova professores <b>Efetivos</b> ou <b>Contratados</b> em qualquer categoria (Regente ou Especialista).</p>
-                </div>
-                <span id="coordTotalProfsBadge" class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">0 professor(es)</span>
-              </div>
-
-              <!-- Formulário de Cadastro Rápido de Professor -->
-              <form id="formCoordCadastrarProfessor" onsubmit="cadastrarProfessorCoordSubmit(event)" class="bg-slate-50 border rounded-xl p-4 space-y-3 text-xs">
-                <div class="font-bold text-slate-700">➕ Cadastrar Novo Professor na Planilha</div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                  <div class="lg:col-span-2">
-                    <label class="font-semibold text-slate-600 block mb-1">Nome Completo *</label>
-                    <input type="text" id="coordNovoProfNome" required placeholder="EX: ANA PAULA SILVA"
-                           class="w-full border rounded-lg px-3 py-2 bg-white uppercase outline-none focus:border-indigo-500">
-                  </div>
-                  <div>
-                    <label class="font-semibold text-slate-600 block mb-1">Categoria *</label>
-                    <select id="coordNovoProfTipo" required class="w-full border rounded-lg px-2.5 py-2 bg-white outline-none focus:border-indigo-500">
-                      <option value="Regente">📘 Professor Regente</option>
-                      <option value="Arte">🎨 Professor de Artes</option>
-                      <option value="Inglês">🌎 Professor de Inglês</option>
-                      <option value="Educação Física">🏃 Professor de Edu. Física</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label class="font-semibold text-slate-600 block mb-1">Vínculo *</label>
-                    <select id="coordNovoProfVinculo" required class="w-full border rounded-lg px-2.5 py-2 bg-white outline-none focus:border-indigo-500">
-                      <option value="Efetivo">Efetivo</option>
-                      <option value="Contratado">Contratado</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label class="font-semibold text-slate-600 block mb-1">Telefone (opcional)</label>
-                    <input type="text" id="coordNovoProfTelefone" placeholder="(17) 99999-9999"
-                           class="w-full border rounded-lg px-2.5 py-2 bg-white outline-none focus:border-indigo-500">
-                  </div>
-                </div>
-                <div class="flex justify-end">
-                  <button type="submit" id="btnCoordSalvarNovoProf" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold shadow-xs transition">
-                    ➕ Cadastrar Professor
-                  </button>
-                </div>
-              </form>
-
-              <!-- Lista de Professores com Botão Excluir -->
-              <div class="flex items-center justify-between gap-2">
-                <input type="text" id="coordFiltroListaProfs" oninput="renderizarListaProfessoresCoord()"
-                       placeholder="🔎 Buscar professor por nome, categoria ou vínculo..."
-                       class="w-full sm:max-w-xs border rounded-lg px-3 py-1.5 text-xs outline-none focus:border-indigo-500">
-              </div>
-
-              <div class="border rounded-xl overflow-x-auto">
-                <table class="w-full text-left text-xs">
-                  <thead class="bg-slate-100 text-slate-700 font-bold border-b">
-                    <tr>
-                      <th class="px-3 py-2.5">Nome do Professor</th>
-                      <th class="px-3 py-2.5">Categoria</th>
-                      <th class="px-3 py-2.5">Vínculo</th>
-                      <th class="px-3 py-2.5">Salas Atribuídas</th>
-                      <th class="px-3 py-2.5 text-right">Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody id="coordTabelaProfessoresBody" class="divide-y"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <!-- MODAL: CADASTRAR NOVA SALA (COORDENAÇÃO) -->
-          <div id="modalNovaSalaCoord" class="modal-overlay">
-            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
-              <div class="flex justify-between items-center border-b pb-3">
-                <h3 class="font-bold text-slate-800 text-base">🏫 Cadastrar Nova Sala</h3>
-                <button type="button" onclick="fecharModal('modalNovaSalaCoord')" class="text-slate-400 hover:text-slate-700 text-xl leading-none">×</button>
-              </div>
-              <form id="formNovaSalaCoord" onsubmit="confirmarNovaSalaCoordSubmit(event)" class="space-y-3 text-sm">
-                <div>
-                  <label class="text-xs font-semibold text-slate-600 block mb-1">Nome da Sala / Turma *</label>
-                  <input type="text" id="inputNovaSalaNome" required placeholder="Ex: 1º ANO D ou 5º ANO E"
-                         class="w-full border-2 border-slate-200 focus:border-indigo-500 rounded-xl px-3 py-2.5 uppercase font-bold outline-none">
-                </div>
-                <div>
-                  <label class="text-xs font-semibold text-slate-600 block mb-1">Período (opcional)</label>
-                  <select id="inputNovaSalaPeriodo" class="w-full border rounded-xl px-3 py-2 bg-white outline-none focus:border-indigo-500">
-                    <option value="">Não especificar</option>
-                    <option value="MANHÃ">Manhã</option>
-                    <option value="TARDE">Tarde</option>
-                    <option value="INTEGRAL">Integral</option>
-                  </select>
-                </div>
-                <div class="flex justify-end gap-2 pt-2 border-t">
-                  <button type="button" onclick="fecharModal('modalNovaSalaCoord')" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Cancelar</button>
-                  <button type="submit" id="btnSalvarNovaSalaCoord" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">✅ Criar Sala</button>
-                </div>
-              </form>
-            </div>
-          </div>
 
 <!-- ==================== [BLOCO 10] SEÇÃO 3: ÁREA DA COORDENAÇÃO PEDAGÓGICA ==================== -->
         <section id="coordenadorArea" class="secao hidden p-6 space-y-5">
           <h2 class="text-2xl font-bold text-slate-800">Coordenação Pedagógica</h2>
-          <div class="flex gap-4 border-b overflow-x-auto text-sm">
-            <button class="toggle-btn active px-3 py-2 whitespace-nowrap" onclick="toggleCoordenacao('visao', event)">📊 Visão por Turma</button>
-            <button class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap" onclick="toggleCoordenacao('atribuicao', event)">📋 Atribuição</button>
-            <button class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap" onclick="toggleCoordenacao('solicitar', event)">📄 Solicitar Relatórios</button>
-            <button class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap flex items-center gap-1.5" onclick="toggleCoordenacao('receber', event)">
+          <div id="coordenacaoTabsBar" class="flex gap-4 border-b overflow-x-auto text-sm">
+            <button type="button" data-coord-tab="visao" class="toggle-btn active px-3 py-2 whitespace-nowrap" onclick="toggleCoordenacao('visao', event)">📊 Visão por Turma</button>
+            <button type="button" data-coord-tab="atribuicao" class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap" onclick="toggleCoordenacao('atribuicao', event)">📋 Atribuição</button>
+            <button type="button" data-coord-tab="solicitar" class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap" onclick="toggleCoordenacao('solicitar', event)">📄 Solicitar Relatórios</button>
+            <button type="button" data-coord-tab="receber" class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap flex items-center gap-1.5" onclick="toggleCoordenacao('receber', event)">
               📥 Receber Relatórios <span id="notificacaoRelatorios" class="hidden bg-rose-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
             </button>
-            <button class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap" onclick="toggleCoordenacao('declaracao', event)">📜 Declaração Frequência</button>
+            <button type="button" data-coord-tab="declaracao" class="toggle-btn px-3 py-2 text-slate-500 whitespace-nowrap" onclick="toggleCoordenacao('declaracao', event)">📜 Declaração Frequência</button>
           </div>
 
-          <!-- Visão por Turma -->
+          <!-- 1. Visão por Turma -->
           <div id="coordenacao-visao" class="section-container bg-white rounded-xl border overflow-x-auto">
             <table class="w-full text-sm text-left">
               <thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
@@ -796,7 +662,7 @@
             </table>
           </div>
 
-          <!-- Atribuição Dinâmica de Salas (4 Dropdowns) & Gestão de Professores -->
+          <!-- 2. Atribuição de Salas (4 Dropdowns) & Gestão de Professores -->
           <div id="coordenacao-atribuicao" class="section-container hidden space-y-6">
             <!-- Barra Superior: Cadastrar Nova Sala + Salvar Tudo -->
             <div class="bg-white rounded-2xl border p-5 shadow-xs flex flex-wrap justify-between items-center gap-3">
@@ -826,10 +692,10 @@
               <span id="coordContadorSalasBadge" class="text-xs font-bold text-slate-500">0 sala(s)</span>
             </div>
 
-            <!-- GRADE DE DIVS POR SALA (CADA SALA COM OS 4 DROPDOWNS) -->
+            <!-- Grade de Divs por Sala (Cada sala com os 4 dropdowns) -->
             <div id="coordGridSalasAtribuicao" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
 
-            <!-- PAINEL DA COORDENAÇÃO: CADASTRAR E EXCLUIR PROFESSORES (EFETIVO OU CONTRATADO) -->
+            <!-- Painel da Coordenação: Cadastrar e Excluir Professores (Efetivo ou Contratado) -->
             <div class="bg-white rounded-2xl border p-5 shadow-xs space-y-4">
               <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
                 <div>
@@ -901,7 +767,7 @@
             </div>
           </div>
 
-          <!-- Solicitar Relatórios -->
+          <!-- 3. Solicitar Relatórios -->
           <div id="coordenacao-solicitar" class="section-container hidden space-y-4">
             <div class="bg-white p-5 rounded-xl border grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
               <div><label class="text-xs font-semibold text-slate-500">Turma</label><select id="solicitarTurma" class="w-full border rounded-lg px-3 py-2 text-sm mt-1 bg-white"><option value="">-- Selecione --</option></select></div>
@@ -911,7 +777,7 @@
                   <option value="pedagogico">📝 Pedagógico</option><option value="administrativo">📊 Administrativo (Faltas e Notas)</option>
                 </select>
               </div>
-              <button onclick="solicitarRelatorio()" class="bg-amber-600 hover:bg-amber-700 text-white py-2 px-4 rounded-lg text-sm font-medium">📄 Solicitar</button>
+              <button type="button" onclick="solicitarRelatorio()" class="bg-amber-600 hover:bg-amber-700 text-white py-2 px-4 rounded-lg text-sm font-medium">📄 Solicitar</button>
             </div>
             <div class="bg-white p-4 rounded-xl border">
               <h4 class="font-bold text-slate-700 text-sm mb-2">📋 Relatórios Solicitados</h4>
@@ -919,14 +785,14 @@
             </div>
           </div>
 
-          <!-- Receber Relatórios -->
+          <!-- 4. Receber Relatórios -->
           <div id="coordenacao-receber" class="section-container hidden space-y-4">
             <div class="flex flex-wrap gap-2 items-center">
               <select id="filtroTurma" onchange="filtrarRelatorios()" class="border rounded-lg px-3 py-2 text-xs bg-white"><option value="">Todas as Turmas</option></select>
               <select id="filtroTipoRelatorio" onchange="filtrarRelatorios()" class="border rounded-lg px-3 py-2 text-xs bg-white"><option value="">Todos os Tipos</option><option value="pedagogico">📝 Pedagógico</option><option value="administrativo">📊 Administrativo</option></select>
               <select id="filtroProfessor" onchange="filtrarRelatorios()" class="border rounded-lg px-3 py-2 text-xs bg-white"><option value="">Todos os Professores</option></select>
               <input type="text" id="filtroAluno" placeholder="Buscar aluno..." oninput="filtrarRelatorios()" class="border rounded-lg px-3 py-2 text-xs bg-white">
-              <button onclick="marcarTodosComoVistos()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-semibold ml-auto">✅ Marcar todos como vistos</button>
+              <button type="button" onclick="marcarTodosComoVistos()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-semibold ml-auto">✅ Marcar todos como vistos</button>
               <span id="notificacaoRelatoriosBadge" class="hidden bg-rose-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">0</span>
             </div>
             <div id="relatoriosStats" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -937,12 +803,12 @@
             <div id="listaRelatoriosRecebidos" class="registros-list"></div>
           </div>
 
-          <!-- Declaração de Frequência -->
+          <!-- 5. Declaração de Frequência -->
           <div id="coordenacao-declaracao" class="section-container hidden space-y-4">
             <div class="bg-white p-5 rounded-xl border grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
               <div><label class="text-xs font-semibold text-slate-500">Turma</label><select id="declaracaoTurma" onchange="carregarAlunosDeclaracao()" class="w-full border rounded-lg px-3 py-2 text-sm mt-1 bg-white"><option value="">-- Selecione --</option></select></div>
               <div><label class="text-xs font-semibold text-slate-500">Aluno</label><select id="declaracaoAluno" class="w-full border rounded-lg px-3 py-2 text-sm mt-1 bg-white"><option value="">-- Selecione --</option></select></div>
-              <button onclick="gerarDeclaracaoFrequencia()" class="bg-indigo-600 text-white py-2 px-4 rounded-lg text-sm font-medium">📜 Gerar Declaração</button>
+              <button type="button" onclick="gerarDeclaracaoFrequencia()" class="bg-indigo-600 text-white py-2 px-4 rounded-lg text-sm font-medium">📜 Gerar Declaração</button>
             </div>
             <div id="declaracaoOutput"></div>
           </div>
@@ -2276,21 +2142,30 @@
     }
 
     function normalizarHierarquiaDomSecoes() {
-      const areaCoord = document.getElementById('coordenadorArea') || document.getElementById('coordenacaoArea');
+      // Remove qualquer duplicata residual de coordenacao-atribuicao fora de coordenadorArea
+      const areaCoord = document.getElementById('coordenadorArea');
+      const todosAtrib = Array.from(document.querySelectorAll('#coordenacao-atribuicao'));
+      if (todosAtrib.length > 1 && areaCoord) {
+        todosAtrib.forEach(el => {
+          if (!areaCoord.contains(el)) el.remove();
+        });
+      }
+
+      // Garante que todas as subseções da Coordenação sejam filhas diretas de #coordenadorArea
       const atribEl = document.getElementById('coordenacao-atribuicao');
       if (areaCoord && atribEl) {
         ['coordenacao-visao', 'coordenacao-solicitar', 'coordenacao-receber', 'coordenacao-declaracao'].forEach(subId => {
           const subEl = document.getElementById(subId);
-          if (subEl && atribEl.contains(subEl)) {
+          if (subEl && subEl.parentElement !== areaCoord) {
             areaCoord.appendChild(subEl);
           }
         });
       }
 
+      // Garante que subseções do Professor sejam filhas diretas de #professorArea
       const areaProf = document.getElementById('professorArea');
       if (areaProf) {
-        const idsProf = ['section-presencas', 'section-conteudos', 'section-notas', 'section-observacoes', 'section-relatorios'];
-        idsProf.forEach(subId => {
+        ['section-presencas', 'section-conteudos', 'section-notas', 'section-observacoes', 'section-relatorios'].forEach(subId => {
           const subEl = document.getElementById(subId);
           if (subEl && subEl.parentElement && subEl.parentElement.id && subEl.parentElement.id.startsWith('section-')) {
             areaProf.appendChild(subEl);
@@ -2298,6 +2173,7 @@
         });
       }
 
+      // Garante modais no body
       const modalSala = document.getElementById('modalNovaSalaCoord');
       if (modalSala && modalSala.parentElement !== document.body) {
         document.body.appendChild(modalSala);
@@ -2333,7 +2209,7 @@
 
       document.getElementById('appShell')?.classList.remove('hidden');
 
-      const todasAreas = ['secretariaArea', 'professorArea', 'coordenadorArea', 'coordenacaoArea', 'direcaoArea', 'arquivosArea', 'agendaArea'];
+      const todasAreas = ['secretariaArea', 'professorArea', 'coordenadorArea', 'direcaoArea', 'arquivosArea', 'agendaArea'];
       todasAreas.forEach(id => {
         const el = document.getElementById(id);
         if (el) {
@@ -2353,26 +2229,20 @@
       document.getElementById(navId)?.classList.add('active');
 
       const mapaSec = {
-        secretaria: ['secretariaArea'],
-        professor: ['professorArea'],
-        coordenacao: ['coordenadorArea', 'coordenacaoArea'],
-        direcao: ['direcaoArea'],
-        arquivos: ['arquivosArea'],
-        agenda: ['agendaArea']
+        secretaria: 'secretariaArea',
+        professor: 'professorArea',
+        coordenacao: 'coordenadorArea',
+        direcao: 'direcaoArea',
+        arquivos: 'arquivosArea',
+        agenda: 'agendaArea'
       };
 
-      const idsAlvo = mapaSec[sec] || [];
-      let areaAberta = null;
-      idsAlvo.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) {
-          el.classList.remove('hidden');
-          el.style.removeProperty('display');
-          areaAberta = el;
-        }
-      });
-
+      const idAlvo = mapaSec[sec];
+      const areaAberta = idAlvo ? document.getElementById(idAlvo) : null;
       if (areaAberta) {
+        areaAberta.classList.remove('hidden');
+        areaAberta.style.removeProperty('display');
+
         let pai = areaAberta.parentElement;
         while (pai && pai.id !== 'appShell' && pai !== document.body) {
           pai.classList.remove('hidden');
@@ -2393,16 +2263,6 @@
         toggleSection(subEfetiva, null);
       } else if (sec === 'coordenacao') {
         toggleCoordenacao(subEfetiva, null);
-        if (subEfetiva === 'atribuicao') {
-          executarSeguro(() => carregarProfessoresAtribuicao());
-        } else {
-          executarSeguro(() => { if (typeof carregarSolicitacaoTurmas === 'function') carregarSolicitacaoTurmas(); });
-          executarSeguro(() => { if (typeof carregarDeclaracaoTurmas === 'function') carregarDeclaracaoTurmas(); });
-          executarSeguro(() => { if (typeof renderVisaoGeralTurmas === 'function') renderVisaoGeralTurmas(); });
-          executarSeguro(() => { if (typeof renderSolicitacoes === 'function') renderSolicitacoes(); });
-          executarSeguro(() => { if (typeof carregarFiltrosRelatorios === 'function') carregarFiltrosRelatorios(); });
-          executarSeguro(() => atualizarNotificacoes());
-        }
       } else if (sec === 'direcao') {
         executarSeguro(() => { if (typeof renderStatsGerenciais === 'function') renderStatsGerenciais(); });
         executarSeguro(() => { if (typeof carregarTurmasDirecao === 'function') carregarTurmasDirecao(); });
@@ -2420,7 +2280,7 @@
       if (!areaProf) return;
 
       areaProf.classList.remove('hidden');
-      areaProf.style.display = 'block';
+      areaProf.style.removeProperty('display');
 
       const ordemSecoes = ['presencas', 'conteudos', 'notas', 'observacoes', 'relatorios'];
 
@@ -2429,14 +2289,14 @@
           const el = document.getElementById(prefixo + secNome);
           if (el) {
             el.classList.add('hidden');
-            el.style.display = 'none';
+            el.style.removeProperty('display');
           }
         });
       });
 
       areaProf.querySelectorAll('.toggle-section, .section-container').forEach(el => {
         el.classList.add('hidden');
-        el.style.display = 'none';
+        el.style.removeProperty('display');
       });
 
       let alvo = document.getElementById(`section-${section}`)
@@ -2453,12 +2313,12 @@
 
       if (alvo) {
         alvo.classList.remove('hidden');
-        alvo.style.display = 'block';
+        alvo.style.removeProperty('display');
 
         let pai = alvo.parentElement;
         while (pai && pai !== areaProf && pai !== document.body) {
           pai.classList.remove('hidden');
-          pai.style.display = 'block';
+          pai.style.removeProperty('display');
           pai = pai.parentElement;
         }
       }
@@ -2485,6 +2345,13 @@
 
     function toggleCoordenacao(section, event) {
       normalizarHierarquiaDomSecoes();
+      const areaCoord = document.getElementById('coordenadorArea');
+      if (!areaCoord) return;
+
+      areaCoord.classList.remove('hidden');
+      areaCoord.style.removeProperty('display');
+
+      // Oculta todas as subseções exclusivamente dentro de #coordenadorArea
       const idsCoord = ['visao', 'atribuicao', 'solicitar', 'receber', 'declaracao'];
       idsCoord.forEach(nome => {
         const el = document.getElementById(`coordenacao-${nome}`);
@@ -2493,30 +2360,44 @@
           el.style.removeProperty('display');
         }
       });
-      document.querySelectorAll('#coordenadorArea .section-container, #coordenacaoArea .section-container').forEach(el => {
+      areaCoord.querySelectorAll('.section-container').forEach(el => {
         el.classList.add('hidden');
         el.style.removeProperty('display');
       });
 
+      // Atualiza estado visual dos botões da barra superior da Coordenação e da sidebar
+      areaCoord.querySelectorAll('#coordenacaoTabsBar .toggle-btn, .toggle-btn').forEach(btn => {
+        const ehAlvo = btn.dataset.coordTab === section || (btn.getAttribute('onclick') || '').includes(`'${section}'`);
+        btn.classList.toggle('active', ehAlvo);
+        btn.classList.toggle('text-slate-500', !ehAlvo);
+      });
+      document.querySelectorAll('#sidebarNav .nav-item[id^="nav-coordenacao-"]').forEach(b => b.classList.remove('active'));
+      document.getElementById(`nav-coordenacao-${section}`)?.classList.add('active');
+
+      // Exibe apenas a subseção selecionada
       const alvo = document.getElementById(`coordenacao-${section}`);
       if (alvo) {
         alvo.classList.remove('hidden');
         alvo.style.removeProperty('display');
       }
       activeCoordenacao = section;
+      salvarSessao('coordenacao', section);
 
-      if (section === 'atribuicao') executarSeguro(() => carregarProfessoresAtribuicao());
-      if (section === 'visao') executarSeguro(() => { if (typeof renderVisaoGeralTurmas === 'function') renderVisaoGeralTurmas(); });
-      if (section === 'solicitar') {
+      // Carrega os dados específicos da aba aberta
+      if (section === 'visao') {
+        executarSeguro(() => { if (typeof renderVisaoGeralTurmas === 'function') renderVisaoGeralTurmas(); });
+      } else if (section === 'atribuicao') {
+        executarSeguro(() => carregarProfessoresAtribuicao());
+      } else if (section === 'solicitar') {
         executarSeguro(() => { if (typeof carregarSolicitacaoTurmas === 'function') carregarSolicitacaoTurmas(); });
         executarSeguro(() => { if (typeof renderSolicitacoes === 'function') renderSolicitacoes(); });
-      }
-      if (section === 'receber') {
+      } else if (section === 'receber') {
         executarSeguro(() => { if (typeof carregarFiltrosRelatorios === 'function') carregarFiltrosRelatorios(); });
         executarSeguro(() => renderRelatoriosRecebidos());
         executarSeguro(() => atualizarNotificacoes());
+      } else if (section === 'declaracao') {
+        executarSeguro(() => { if (typeof carregarDeclaracaoTurmas === 'function') carregarDeclaracaoTurmas(); });
       }
-      if (section === 'declaracao') executarSeguro(() => { if (typeof carregarDeclaracaoTurmas === 'function') carregarDeclaracaoTurmas(); });
     }
 
     function toggleSecretaria(section, event) {
