@@ -2275,8 +2275,7 @@
       return false;
     }
 
-    function function normalizarHierarquiaDomSecoes() {
-      // 1. Desaninha subseções da Coordenação
+    function normalizarHierarquiaDomSecoes() {
       const areaCoord = document.getElementById('coordenadorArea') || document.getElementById('coordenacaoArea');
       const atribEl = document.getElementById('coordenacao-atribuicao');
       if (areaCoord && atribEl) {
@@ -2288,111 +2287,17 @@
         });
       }
 
-      // 2. Desaninha subseções do Professor (impede que uma fique presa dentro de outra)
       const areaProf = document.getElementById('professorArea');
       if (areaProf) {
         const idsProf = ['section-presencas', 'section-conteudos', 'section-notas', 'section-observacoes', 'section-relatorios'];
         idsProf.forEach(subId => {
           const subEl = document.getElementById(subId);
-          if (subEl && subEl.parentElement !== areaProf) {
-            // Se estiver presa dentro de outra section-*, move para o nível raiz de #professorArea
-            if (subEl.parentElement.id && subEl.parentElement.id.startsWith('section-')) {
-              areaProf.appendChild(subEl);
-            }
+          if (subEl && subEl.parentElement && subEl.parentElement.id && subEl.parentElement.id.startsWith('section-')) {
+            areaProf.appendChild(subEl);
           }
         });
       }
 
-      // 3. Garante modais no body
-      const modalSala = document.getElementById('modalNovaSalaCoord');
-      if (modalSala && modalSala.parentElement !== document.body) {
-        document.body.appendChild(modalSala);
-      }
-    }
-
-    function toggleSection(section, event) {
-      normalizarHierarquiaDomSecoes();
-      const areaProf = document.getElementById('professorArea');
-      if (!areaProf) return;
-
-      areaProf.classList.remove('hidden');
-      areaProf.style.display = 'block';
-
-      const ordemSecoes = ['presencas', 'conteudos', 'notas', 'observacoes', 'relatorios'];
-
-      // Esconde todas as subseções do professor
-      ordemSecoes.forEach(secNome => {
-        ['section-', 'professor-', 'prof-'].forEach(prefixo => {
-          const el = document.getElementById(prefixo + secNome);
-          if (el) {
-            el.classList.add('hidden');
-            el.style.display = 'none';
-          }
-        });
-      });
-
-      areaProf.querySelectorAll('.toggle-section, .section-container').forEach(el => {
-        el.classList.add('hidden');
-        el.style.display = 'none';
-      });
-
-      // Localiza o alvo por ID exato ou pela ordem das seções
-      let alvo = document.getElementById(`section-${section}`)
-              || document.getElementById(`professor-${section}`)
-              || document.getElementById(`prof-${section}`);
-
-      if (!alvo) {
-        const blocosToggle = Array.from(areaProf.querySelectorAll('.toggle-section, .section-container'));
-        const idx = ordemSecoes.indexOf(section);
-        if (idx !== -1 && blocosToggle[idx]) {
-          alvo = blocosToggle[idx];
-        }
-      }
-
-      if (alvo) {
-        alvo.classList.remove('hidden');
-        alvo.style.display = 'block';
-        
-        // Garante que todos os elementos pais até #professorArea estejam visíveis
-        let pai = alvo.parentElement;
-        while (pai && pai !== areaProf && pai !== document.body) {
-          pai.classList.remove('hidden');
-          pai.style.display = 'block';
-          pai = pai.parentElement;
-        }
-      }
-
-      activeSection = section;
-
-      // Garante turma selecionada
-      if (!turmaSelecionada && Array.isArray(currentUser.turmas) && currentUser.turmas.length) {
-        const primeira = currentUser.turmas[0];
-        turmaSelecionada = typeof primeira === 'string' ? primeira : (primeira?.turma || primeira?.nome || '');
-      }
-
-      // Dispara o carregamento dos dados da aba ativa
-      if (section === 'presencas') {
-        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarPresenca', 'carregarPresencas', 'renderPresencas', 'renderizarPresenca']));
-      } else if (section === 'conteudos') {
-        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarConteudos', 'carregarConteudo', 'renderConteudos']));
-      } else if (section === 'observacoes') {
-        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarObservacoes', 'carregarObservacao', 'renderObservacoes']));
-      } else if (section === 'relatorios') {
-        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarRelatorios', 'renderRelatorios']));
-      } else if (section === 'notas') {
-        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarTabelaNotas', 'carregarNotas', 'renderNotas']));
-      }
-    }() {
-      const areaCoord = document.getElementById('coordenadorArea') || document.getElementById('coordenacaoArea');
-      const atribEl = document.getElementById('coordenacao-atribuicao');
-      if (areaCoord && atribEl) {
-        ['coordenacao-visao', 'coordenacao-solicitar', 'coordenacao-receber', 'coordenacao-declaracao'].forEach(subId => {
-          const subEl = document.getElementById(subId);
-          if (subEl && atribEl.contains(subEl)) {
-            areaCoord.appendChild(subEl);
-          }
-        });
-      }
       const modalSala = document.getElementById('modalNovaSalaCoord');
       if (modalSala && modalSala.parentElement !== document.body) {
         document.body.appendChild(modalSala);
@@ -2510,37 +2415,36 @@
     }
 
     function toggleSection(section, event) {
+      normalizarHierarquiaDomSecoes();
       const areaProf = document.getElementById('professorArea');
       if (!areaProf) return;
 
       areaProf.classList.remove('hidden');
-      areaProf.style.removeProperty('display');
+      areaProf.style.display = 'block';
 
       const ordemSecoes = ['presencas', 'conteudos', 'notas', 'observacoes', 'relatorios'];
 
-      // Esconde todas as subseções conhecidas dentro de #professorArea
       ordemSecoes.forEach(secNome => {
         ['section-', 'professor-', 'prof-'].forEach(prefixo => {
           const el = document.getElementById(prefixo + secNome);
           if (el) {
             el.classList.add('hidden');
-            el.style.removeProperty('display');
+            el.style.display = 'none';
           }
         });
       });
 
-      const blocosToggle = Array.from(areaProf.querySelectorAll('.toggle-section, .section-container'));
-      blocosToggle.forEach(el => {
+      areaProf.querySelectorAll('.toggle-section, .section-container').forEach(el => {
         el.classList.add('hidden');
-        el.style.removeProperty('display');
+        el.style.display = 'none';
       });
 
-      // Localiza a subseção alvo por ID ou por índice dentro de #professorArea
       let alvo = document.getElementById(`section-${section}`)
               || document.getElementById(`professor-${section}`)
               || document.getElementById(`prof-${section}`);
 
-      if (!alvo && blocosToggle.length) {
+      if (!alvo) {
+        const blocosToggle = Array.from(areaProf.querySelectorAll('.toggle-section, .section-container'));
         const idx = ordemSecoes.indexOf(section);
         if (idx !== -1 && blocosToggle[idx]) {
           alvo = blocosToggle[idx];
@@ -2549,12 +2453,12 @@
 
       if (alvo) {
         alvo.classList.remove('hidden');
-        alvo.style.removeProperty('display');
-        // Garante que nenhum contêiner intermediário dentro de #professorArea esteja escondido
+        alvo.style.display = 'block';
+
         let pai = alvo.parentElement;
         while (pai && pai !== areaProf && pai !== document.body) {
           pai.classList.remove('hidden');
-          pai.style.removeProperty('display');
+          pai.style.display = 'block';
           pai = pai.parentElement;
         }
       }
@@ -2565,22 +2469,17 @@
         const primeira = currentUser.turmas[0];
         turmaSelecionada = typeof primeira === 'string' ? primeira : (primeira?.turma || primeira?.nome || '');
       }
-      if (!turmaSelecionada) return;
 
       if (section === 'presencas') {
-        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarPresencas', 'carregarPresenca', 'renderPresencas', 'renderizarPresenca', 'carregarListaPresenca']));
-      }
-      if (section === 'conteudos') {
-        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarConteudos', 'carregarConteudo', 'renderConteudos', 'renderizarConteudos']));
-      }
-      if (section === 'observacoes') {
-        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarObservacoes', 'carregarObservacao', 'renderObservacoes', 'renderizarObservacoes']));
-      }
-      if (section === 'relatorios') {
-        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarRelatorios', 'renderRelatorios', 'renderizarRelatorios']));
-      }
-      if (section === 'notas') {
-        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarTabelaNotas', 'carregarNotas', 'renderNotas', 'renderizarNotas']));
+        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarPresenca', 'carregarPresencas', 'renderPresencas', 'renderizarPresenca']));
+      } else if (section === 'conteudos') {
+        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarConteudos', 'carregarConteudo', 'renderConteudos']));
+      } else if (section === 'observacoes') {
+        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarObservacoes', 'carregarObservacao', 'renderObservacoes']));
+      } else if (section === 'relatorios') {
+        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarRelatorios', 'renderRelatorios']));
+      } else if (section === 'notas') {
+        executarSeguro(() => chamarPrimeiraFuncaoDisponivel(['carregarTabelaNotas', 'carregarNotas', 'renderNotas']));
       }
     }
 
