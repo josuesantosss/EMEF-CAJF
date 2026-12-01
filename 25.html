@@ -2958,27 +2958,38 @@
       } else mostrarToast('❌ ' + (res.error || 'Erro ao excluir professor.'), 'error');
     }
 
-    // ==================== [BLOCO 23] SECRETARIA: FREQUÊNCIA, ATESTADOS, RELATÓRIOS & CONFIG ====================
+// ==================== [BLOCO 23] SECRETARIA: FREQUÊNCIA, ATESTADOS (LOTE), RELATÓRIOS & CONFIG ====================
     function carregarFrequenciaSelectsSecretaria() {
       document.getElementById('frequenciaTurmaSelect').innerHTML = '<option value="">-- Selecione --</option>' + (escolaData.turmas || []).map(t => `<option value="${t}">${labelTurma(t)}</option>`).join('');
     }
 
-    function carregarFrequenciaSecretaria() {
+    async function carregarFrequenciaSecretaria() {
       const turma = document.getElementById('frequenciaTurmaSelect').value;
       const periodo = document.getElementById('frequenciaPeriodo').value;
       const container = document.getElementById('frequenciaResultados');
       if (!turma) { container.innerHTML = 'Selecione uma turma para visualizar a frequência.'; return; }
-      const alunos = getAlunosByTurma(turma, false), presencas = db.presencas[turma] || [];
+
+      container.innerHTML = '<div class="p-4 text-center text-slate-400">⏳ Carregando frequência da planilha...</div>';
+      const res = await enviarParaGAS('carregarFrequenciaTurma', { turma });
+      if (!res || !res.success) {
+        container.innerHTML = '<div class="p-4 text-rose-600">❌ Erro ao carregar frequência.</div>';
+        return;
+      }
+
+      const mapaFreq = new Map((res.alunos || []).map(x => [normalizarNome(x.nome), x]));
+      const alunos = getAlunosByTurma(turma, false);
       if (!alunos.length) { container.innerHTML = 'Nenhum aluno nesta turma.'; return; }
-      container.innerHTML = `<h4 class="font-bold text-slate-800 mb-3">${labelTurma(turma)} — ${periodo === 'anual' ? 'Anual' : periodo + 'º Bimestre'}</h4>
+
+      container.innerHTML = `<h4 class="font-bold text-slate-800 mb-3">${labelTurma(turma)} — ${periodo === 'anual' ? 'Anual' : periodo + 'º Bimestre'} (${res.totalAulas || 0} aulas registradas)</h4>
         <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
         <tr><th class="p-2">Nº</th><th class="p-2">Aluno</th><th class="p-2">Status</th><th class="p-2">Presenças</th><th class="p-2">Faltas</th><th class="p-2">Frequência</th></tr></thead><tbody class="divide-y">` +
         alunos.map(a => {
-          const p = presencas.filter(x => x.presentes?.includes(a.nome)).length, tot = presencas.length || 1, taxa = (p / tot * 100), ativo = isAlunoAtivo(a.status);
+          const reg = mapaFreq.get(normalizarNome(a.nome)) || { presencas: 0, faltas: 0, frequencia: 100 };
+          const ativo = isAlunoAtivo(a.status);
           return `<tr class="${ativo ? '' : 'opacity-60'}"><td class="p-2">${a.numero || '-'}</td><td class="p-2 font-bold">${escapeHtml(a.nome)}</td>
             <td class="p-2"><span class="status-badge ${getStatusClass(a.status)}">${getStatusLabel(a.status)}</span></td>
-            <td class="p-2">${ativo ? p : '-'}</td><td class="p-2">${ativo ? (tot - p) : '-'}</td>
-            <td class="p-2 font-bold ${taxa >= 75 ? 'text-emerald-600' : 'text-rose-600'}">${ativo ? taxa.toFixed(1) + '%' : 'Inativo'}</td></tr>`;
+            <td class="p-2">${ativo ? reg.presencas : '-'}</td><td class="p-2">${ativo ? reg.faltas : '-'}</td>
+            <td class="p-2 font-bold ${reg.frequencia >= 75 ? 'text-emerald-600' : 'text-rose-600'}">${ativo ? reg.frequencia.toFixed(1) + '%' : 'Inativo'}</td></tr>`;
         }).join('') + '</tbody></table></div>';
     }
 
@@ -3001,10 +3012,10 @@
         if (tem) comAtest++;
         const totDias = lista.reduce((s, x) => s + (x.dias || 0), 0);
         return `<tr class="${ativo ? '' : 'opacity-50 inativo'}">
-          <td class="p-3"><b>${escapeHtml(a.nome)}</b> ${tem ? `<span class="text-xs text-amber-700 ml-1">📋 ${lista.length} (${totDias}d)</span>` : ''}</td>
-          <td class="p-3 text-center"><input type="checkbox" class="atestado-checkbox" data-aluno="${escapeHtml(a.nome)}" ${tem && ativo ? 'checked' : ''} ${!ativo ? 'disabled' : ''}></td>
-          <td class="p-3 text-center"><input type="date" class="data-input" ${!ativo ? 'disabled' : ''}></td>
-          <td class="p-3 text-center"><input type="number" class="dias-input" min="1" max="30" ${!ativo ? 'disabled' : ''}></td>
+          <td class="p-3"><b>${escapeHtml(a.nome)}</b>${tem ? `<span class="text-xs text-amber-700 ml-1">📋 ${lista.length} (${totDias}d)</span>` : ''}</td>
+          <td class="p-3 text-center"><input type="checkbox" class="atestado-checkbox" data-aluno="${escapeHtml(a.nome)}" ${!ativo ? 'disabled' : ''}></td>
+          <td class="p-3 text-center"><input type="date" class="data-input" value="${getHojeISO()}" ${!ativo ? 'disabled' : ''}></td>
+          <td class="p-3 text-center"><input type="number" class="dias-input" min="1" max="30" value="1" ${!ativo ? 'disabled' : ''}></td>
           <td class="p-3 text-center"><span class="status-badge ${tem && ativo ? 'atestado' : 'concluido'}">${tem && ativo ? `📋 ${lista.length} atestado(s)` : '✅ Sem Atestado'}</span></td>
         </tr>`;
       }).join('');
@@ -3017,36 +3028,45 @@
     async function salvarAtestados() {
       const turma = document.getElementById('atestadoTurmaSelect').value;
       if (!turma) return alert('Selecione uma turma primeiro.');
-      const rows = document.querySelectorAll('#tabelaAtestadosBody tr:not(.inativo)');
-      const paraSalvar = [];
-      rows.forEach(r => {
+      const atestados = [];
+      document.querySelectorAll('#tabelaAtestadosBody tr:not(.inativo)').forEach(r => {
         const cb = r.querySelector('.atestado-checkbox');
         if (cb?.checked) {
-          paraSalvar.push({
+          atestados.push({
+            turma,
             aluno: cb.dataset.aluno,
-            data: r.querySelector('.data-input')?.value || new Date().toISOString().split('T')[0],
-            dias: parseInt(r.querySelector('.dias-input')?.value) || 1
+            data: r.querySelector('.data-input')?.value || getHojeISO(),
+            dias: parseInt(r.querySelector('.dias-input')?.value) || 1,
+            dataRegistro: getDataAtualFormatada()
           });
         }
       });
-      if (!paraSalvar.length) return mostrarToast('⚠️ Nenhum atestado selecionado.', 'warning');
-      for (const at of paraSalvar) {
-        const payload = { turma, aluno: at.aluno, data: at.data, dias: at.dias, status: 'ATIVO', dataRegistro: getDataAtualFormatada() };
-        const res = await enviarParaGAS('salvarAtestado', payload);
-        if (res.success) db.atestados.push({ id: 'ATEST_' + Date.now(), ...payload, semana: getSemanaData(at.data) });
+      if (!atestados.length) return mostrarToast('⚠️ Marque ao menos um aluno para registrar novo atestado.', 'warning');
+
+      mostrarProgresso('Salvando Atestados', `Enviando ${atestados.length} registro(s) em lote...`, 60);
+      const res = await enviarParaGAS('salvarAtestadosLote', { turma, atestados });
+      fecharProgresso();
+
+      if (res && res.success) {
+        mostrarToast(`✅ ${res.salvos || atestados.length} atestado(s) salvo(s) em lote!`, 'success');
+        await carregarDadosPlanilha(true);
+        carregarAtestados();
+        carregarHistoricoAtestados();
+        atualizarDashboardSecretaria();
+      } else {
+        mostrarToast('❌ ' + (res?.error || 'Erro ao salvar atestados.'), 'error');
       }
-      mostrarToast(`✅ ${paraSalvar.length} atestado(s) salvo(s)!`, 'success');
-      await carregarDadosPlanilha(); carregarAtestados(); carregarHistoricoAtestados(); atualizarDashboardSecretaria();
     }
 
     async function limparAtestados() {
       const turma = document.getElementById('atestadoTurmaSelect').value;
-      if (!turma || !confirm(`Remover TODOS os atestados da turma ${labelTurma(turma)}?`)) return;
-      const remover = (db.atestados || []).filter(a => normalizarTurma(a.turma) === normalizarTurma(turma));
-      for (const at of remover) await enviarParaGAS('removerAtestado', { id: at.id });
-      db.atestados = db.atestados.filter(a => normalizarTurma(a.turma) !== normalizarTurma(turma));
-      mostrarToast('✅ Atestados da turma removidos.', 'success');
-      carregarAtestados(); carregarHistoricoAtestados();
+      if (!turma || !confirm(`Remover TODOS os atestados da turma ${labelTurma(turma)}?`)) return; mostrarProgresso('Limpando Atestados', 'Removendo registros da turma...', 60); const res = await enviarParaGAS('limparAtestadosTurma', { turma }); fecharProgresso(); if (res && res.success) { db.atestados = db.atestados.filter(a => normalizarTurma(a.turma) !== normalizarTurma(turma)); mostrarToast(`✅ ${res.removidos || 0} atestado(s) removido(s).`, 'success');
+        carregarAtestados();
+        carregarHistoricoAtestados();
+        atualizarDashboardSecretaria();
+      } else {
+        mostrarToast('❌ ' + (res?.error || 'Erro ao limpar atestados.'), 'error');
+      }
     }
 
     function carregarHistoricoAtestados() {
@@ -3056,8 +3076,8 @@
       db.atestados.forEach(a => { if (!porAluno[a.aluno]) porAluno[a.aluno] = []; porAluno[a.aluno].push(a); });
       box.innerHTML = Object.entries(porAluno).slice(0, 10).map(([al, list]) => {
         const tot = list.reduce((s, x) => s + (x.dias || 0), 0);
-        return `<div class="registro-item" style="border-left-color:#ed8936"><div class="data">📋 ${escapeHtml(al)} — ${labelTurma(list[0].turma)}</div>
-          <div class="conteudo"><b>${list.length} atestado(s)</b> | Total: <b>${tot} dias</b><div class="text-xs text-slate-400 mt-1">${list.map(x => `📅 ${x.data || '-'} (${x.dias}d)`).join(' | ')}</div></div></div>`;
+        return `<div class="registro-item" style="border-left-color:#ed8936"><div class="data">📋 ${escapeHtml(al)} —${labelTurma(list[0].turma)}</div>
+          <div class="conteudo"><b>${list.length} atestado(s)</b> \vert{} Total: <b>${tot} dias</b><div class="text-xs text-slate-400 mt-1">${list.map(x => `📅 ${x.data || '-'} (${x.dias}d)`).join(' | ')}</div></div></div>`;
       }).join('');
     }
 
@@ -3065,7 +3085,7 @@
       const alunos = secretariaDB.alunos || [];
       document.getElementById('relatorioSecretariaOutput').innerHTML = `<div class="relatorio-content space-y-2">
         <h4 class="font-bold text-base">📋 Lista de Alunos (${getDataAtualFormatada()})</h4>
-        <div>Total: <b>${alunos.length}</b> | Ativos: <b>${alunos.filter(a => isAlunoAtivo(a.status)).length}</b></div>
+        <div>Total: <b>${alunos.length}</b> \vert{} Ativos: <b>${alunos.filter(a => isAlunoAtivo(a.status)).length}</b></div>
         <div class="overflow-x-auto"><table class="w-full text-xs text-left border"><thead class="bg-slate-50"><tr><th class="p-2 border">Nº</th><th class="p-2 border">Nome</th><th class="p-2 border">Turma</th><th class="p-2 border">RA</th><th class="p-2 border">Status</th></tr></thead>
         <tbody>${alunos.map(a => `<tr><td class="p-2 border">${a.numero || '-'}</td><td class="p-2 border">${escapeHtml(a.nome)}</td><td class="p-2 border">${labelTurma(a.turma)}</td><td class="p-2 border">${a.ra || '-'}</td><td class="p-2 border">${getStatusLabel(a.status)}</td></tr>`).join('')}</tbody></table></div>
         <button onclick="imprimirRelatorio()" class="mt-2 bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-xs font-semibold">🖨️ Imprimir</button></div>`;
@@ -3075,14 +3095,13 @@
       const mats = secretariaDB.matriculas || [];
       document.getElementById('relatorioSecretariaOutput').innerHTML = `<div class="relatorio-content space-y-2">
         <h4 class="font-bold text-base">📋 Relatório de Matrículas (${getDataAtualFormatada()})</h4>
-        <div>Total: <b>${mats.length}</b> | Ativas: <b>${mats.filter(m => m.status === 'ATIVO').length}</b></div>
+        <div>Total: <b>${mats.length}</b> \vert{} Ativas: <b>${mats.filter(m => m.status === 'ATIVO').length}</b></div>
         <button onclick="imprimirRelatorio()" class="mt-2 bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-xs font-semibold">🖨️ Imprimir</button></div>`;
     }
 
     function gerarRelatorioFrequenciaSecretaria() {
       document.getElementById('relatorioSecretariaOutput').innerHTML = `<div class="relatorio-content space-y-2">
-        <h4 class="font-bold text-base">📊 Relatório de Frequência (${getDataAtualFormatada()})</h4>
-        ${(escolaData.turmas || []).map(t => `<div class="p-2 bg-slate-50 rounded border text-xs"><b>${labelTurma(t)}</b>: ${getAlunosByTurma(t, true).length} alunos ativos</div>`).join('')}
+        <h4 class="font-bold text-base">📊 Relatório de Frequência (${getDataAtualFormatada()})</h4>${(escolaData.turmas || []).map(t => `<div class="p-2 bg-slate-50 rounded border text-xs"><b>${labelTurma(t)}</b>: ${getAlunosByTurma(t, true).length} alunos ativos</div>`).join('')}
         <button onclick="imprimirRelatorio()" class="mt-2 bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-xs font-semibold">🖨️ Imprimir</button></div>`;
     }
 
@@ -3097,7 +3116,7 @@
     function gerarRelatorioCompletoSecretaria() {
       document.getElementById('relatorioSecretariaOutput').innerHTML = `<div class="relatorio-content space-y-2">
         <h4 class="font-bold text-base">📄 Relatório Completo (${getDataAtualFormatada()})</h4>
-        <div>Alunos Ativos: <b>${(secretariaDB.alunos || []).filter(a => isAlunoAtivo(a.status)).length}</b> | Turmas: <b>${escolaData.turmas.length}</b> | Professores: <b>${escolaData.professores.length}</b> | Atestados: <b>${(db.atestados || []).length}</b></div>
+        <div>Alunos Ativos: <b>${(secretariaDB.alunos \vert{}\vert{} []).filter(a => isAlunoAtivo(a.status)).length}</b> \vert{} Turmas: <b>${escolaData.turmas.length}</b> | Professores: <b>${escolaData.professores.length}</b> \vert{} Atestados: <b>${(db.atestados || []).length}</b></div>
         <button onclick="imprimirRelatorio()" class="mt-2 bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-xs font-semibold">🖨️ Imprimir</button></div>`;
     }
 
@@ -3125,20 +3144,14 @@
       if (!sel) return;
 
       const valorAnterior = sel.value;
-
       if (currentUser.disciplina && typeof DISCIPLINAS !== 'undefined' && DISCIPLINAS[currentUser.disciplina]) {
         sel.innerHTML = `<option value="${currentUser.disciplina}">${DISCIPLINAS[currentUser.disciplina]}</option>`;
         sel.disabled = true;
         if (lbl) lbl.textContent = `Disciplina: ${DISCIPLINAS[currentUser.disciplina]}`;
       } else {
         const listaBase = ['LP', 'MAT', 'CIE', 'HIST', 'GEO'];
-        sel.innerHTML = listaBase.map(d => {
-          const nomeDisc = (typeof DISCIPLINAS !== 'undefined' && DISCIPLINAS[d]) ? DISCIPLINAS[d] : d;
-          return `<option value="${d}">${nomeDisc}</option>`;
-        }).join('');
-        if (valorAnterior && listaBase.includes(valorAnterior)) {
-          sel.value = valorAnterior;
-        }
+        sel.innerHTML = listaBase.map(d => `<option value="${d}">${(typeof DISCIPLINAS !== 'undefined' && DISCIPLINAS[d]) ? DISCIPLINAS[d] : d}</option>`).join('');
+        if (valorAnterior && listaBase.includes(valorAnterior)) sel.value = valorAnterior;
         sel.disabled = false;
         if (lbl) lbl.textContent = 'Disciplina';
       }
@@ -3175,12 +3188,10 @@
     }
 
     function marcarTodosPresentesProf(presente = true) {
-      document.querySelectorAll('#tabelaPresencaBody .chk-presenca-aluno').forEach(chk => {
-        chk.checked = presente;
-      });
+      document.querySelectorAll('#tabelaPresencaBody .chk-presenca-aluno').forEach(chk => { chk.checked = presente; });
     }
 
-    function carregarPresenca() {
+    async function carregarPresenca() {
       const tbody = document.getElementById('tabelaPresencaBody');
       if (!tbody) return;
 
@@ -3190,17 +3201,39 @@
         return;
       }
 
-      tbody.innerHTML = alunos.map((al, i) => `
+      const dataInput = document.getElementById('dataPresenca');
+      const dataISO = dataInput?.value || getHojeISO();
+      const dataPlanilha = formatarDataParaPlanilha(dataISO) || getDataAtualFormatada();
+
+      if (dataInput && !dataInput.dataset.boundChange) {
+        dataInput.dataset.boundChange = '1';
+        dataInput.addEventListener('change', () => carregarPresenca());
+      }
+
+      tbody.innerHTML = `<tr><td colspan="3" class="p-5 text-center text-xs text-slate-400">⏳ Verificando chamada de ${escapeHtml(dataPlanilha)}...</td></tr>`;
+
+      const res = await enviarParaGAS('carregarPresencaData', { turma: turmaSelecionada, data: dataPlanilha });
+      const faltantesSet = new Set((res?.faltantes || []).map(normalizarNome));
+      const atestadosTurma = (db.atestados || []).filter(a => normalizarTurma(a.turma) === normalizarTurma(turmaSelecionada));
+
+      tbody.innerHTML = alunos.map((al, i) => {
+        const presente = !(res?.existe && faltantesSet.has(normalizarNome(al.nome)));
+        const temAtestado = atestadosTurma.some(a => normalizarNome(a.aluno) === normalizarNome(al.nome));
+        return `
         <tr class="hover:bg-slate-50">
           <td class="px-3 py-2.5 text-slate-500 font-mono text-xs">${al.numero || (i + 1)}</td>
-          <td class="px-3 py-2.5 font-semibold text-slate-800 text-xs">${escapeHtml(al.nome)}</td>
+          <td class="px-3 py-2.5 font-semibold text-slate-800 text-xs">
+            ${escapeHtml(al.nome)}
+            ${temAtestado ? '<span class="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">🩺 Atestado</span>' : ''}
+          </td>
           <td class="px-3 py-2.5 text-right">
             <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-bold text-emerald-700">
-              <input type="checkbox" class="chk-presenca-aluno accent-emerald-600 w-4 h-4" data-aluno="${escapeHtml(al.nome)}" checked>
+              <input type="checkbox" class="chk-presenca-aluno accent-emerald-600 w-4 h-4" data-aluno="${escapeHtml(al.nome)}" ${presente ? 'checked' : ''}>
               Presente
             </label>
           </td>
-        </tr>`).join('');
+        </tr>`;
+      }).join('');
     }
 
     async function salvarPresencaProfessor() {
@@ -3214,11 +3247,7 @@
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Salvando...'; }
 
       const res = await enviarParaGAS('salvarPresenca', {
-        turma: turmaSelecionada,
-        data,
-        alunosPresentes,
-        alunosFaltantes,
-        observacao: ''
+        turma: turmaSelecionada, data, alunosPresentes, alunosFaltantes, observacao: ''
       });
 
       if (btn) { btn.disabled = false; btn.textContent = '💾 Salvar Presença'; }
@@ -3252,16 +3281,20 @@
               if (!bims || typeof bims !== 'object') return;
               for (let bim = 1; bim <= 4; bim++) {
                 const val = parseFloat(bims[bim]);
-                if (!isNaN(val) && val > 0) {
-                  setNotaDisciplina(tNorm, nomeFinal, disc, bim, val);
-                }
+                if (!isNaN(val) && val > 0) setNotaDisciplina(tNorm, nomeFinal, disc, bim, val);
               }
             });
           }
         });
       }
-
       _cacheNotasTurmaCarregadas.add(tNorm);
+    }
+
+    function focarProximaNotaEnter(e, idxAtual) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const todos = Array.from(document.querySelectorAll('#tabelaNotasBody .inp-nota-aluno'));
+      if (todos[idxAtual + 1]) { todos[idxAtual + 1].focus(); todos[idxAtual + 1].select(); }
     }
 
     async function carregarTabelaNotas(forcarSync = false) {
@@ -3294,7 +3327,7 @@
           <td class="px-3 py-2 text-xs font-semibold text-slate-800">${escapeHtml(al.nome)}</td>
           <td class="px-3 py-2 text-center">
             <input type="number" step="0.5" min="0" max="10" data-aluno="${escapeHtml(al.nome)}" value="${temNota ? notaAtual : ''}"
-                   oninput="atualizarEstiloInputNota(this)"
+                   oninput="atualizarEstiloInputNota(this)" onkeydown="focarProximaNotaEnter(event, ${i})"
                    class="inp-nota-aluno w-20 border rounded-lg px-2 py-1 text-xs text-center outline-none focus:border-indigo-500 ${corNota}" placeholder="0,0">
           </td>
           <td class="px-3 py-2">
@@ -3310,11 +3343,8 @@
       if (inp.value === '') return;
       const val = parseFloat(inp.value);
       if (isNaN(val)) return;
-      if (val >= 6) {
-        inp.classList.add('border-emerald-300', 'bg-emerald-50/40', 'text-emerald-900', 'font-bold');
-      } else {
-        inp.classList.add('border-rose-300', 'bg-rose-50/40', 'text-rose-900', 'font-bold');
-      }
+      if (val >= 6) inp.classList.add('border-emerald-300', 'bg-emerald-50/40', 'text-emerald-900', 'font-bold');
+      else inp.classList.add('border-rose-300', 'bg-rose-50/40', 'text-rose-900', 'font-bold');
     }
 
     async function salvarNotasProfessor() {
@@ -3333,11 +3363,13 @@
 
       if (!notas.length) return mostrarToast('⚠️ Preencha ao menos uma nota antes de salvar.', 'warning');
 
+      mostrarProgresso('Salvando Notas', `Gravando ${notas.length} nota(s) em lote...`, 65);
       const btn = document.getElementById('btnSalvarNotasProf');
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Salvando...'; }
 
       const res = await enviarParaGAS('salvarNotas', { notas });
 
+      fecharProgresso();
       if (btn) { btn.disabled = false; btn.textContent = '💾 Salvar Notas'; }
 
       if (res && res.success) {
@@ -3934,25 +3966,16 @@
       iaResumo: ''
     };
 
-    function getChaveStorageAgenda(eu) {
-      return `emefAureliano.agendaVistos.${eu}`;
-    }
-
+    function getChaveStorageAgenda(eu) { return `emefAureliano.agendaVistos.${eu}`; }
     function carregarAgendaVistaStorage(eu) {
-      try {
-        const raw = localStorage.getItem(getChaveStorageAgenda(eu));
-        return raw ? JSON.parse(raw) : null;
-      } catch { return null; }
+      try { const raw = localStorage.getItem(getChaveStorageAgenda(eu)); return raw ? JSON.parse(raw) : null; } catch { return null; }
     }
-
     function salvarAgendaVistaStorage(eu, mapa) {
-      try {
-        localStorage.setItem(getChaveStorageAgenda(eu), JSON.stringify(mapa));
-      } catch {}
+      try { localStorage.setItem(getChaveStorageAgenda(eu), JSON.stringify(mapa)); } catch {}
     }
 
     function usuarioPodeEditarAgenda() {
-      return ['direcao', 'vice-direcao', 'coordenacao', 'secretaria'].includes(currentUser.cargo);
+      return ['admin', 'direcao', 'vice-direcao', 'coordenacao', 'secretaria'].includes(currentUser.cargo);
     }
 
     function normalizarDataISO(valor) {
@@ -3962,14 +3985,9 @@
       const mBR = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
       if (mBR) return `${mBR[3]}-${mBR[2]}-${mBR[1]}`;
       const mGviz = s.match(/^Date\((\d{4}),(\d{1,2}),(\d{1,2})/);
-      if (mGviz) {
-        const y = mGviz[1];
-        const m = String(Number(mGviz[2]) + 1).padStart(2, '0');
-        const d = String(Number(mGviz[3])).padStart(2, '0');
-        return `${y}-${m}-${d}`;
-      }
+      if (mGviz) return `${mGviz[1]}-${String(Number(mGviz[2]) + 1).padStart(2, '0')}-${String(Number(mGviz[3])).padStart(2, '0')}`;
       const dObj = new Date(s);
-      if (!isNaN(dObj.getTime())) return dObj.toISOString().split('T')[0];
+      if (!isNaN(dObj.getTime())) return `${dObj.getFullYear()}-${String(dObj.getMonth() + 1).padStart(2, '0')}-${String(dObj.getDate()).padStart(2, '0')}`;
       return '';
     }
 
@@ -3980,8 +3998,7 @@
     }
 
     function parseListaCientes(str) {
-      if (!str) return [];
-      return String(str).split('|').map(x => x.trim()).filter(Boolean);
+      return str ? String(str).split('|').map(x => x.trim()).filter(Boolean) : [];
     }
 
     function usuarioJaDeuCiente(ev) {
@@ -3991,10 +4008,8 @@
 
     function formatarPublicoAlvoLabel(codigo) {
       const mapa = {
-        TODOS: '👥 Toda a Equipe Escolar',
-        PROFESSORES: '👨‍🏫 Todos os Professores',
-        REGENTES: '📘 Apenas Professores Regentes',
-        ESPECIALISTAS: '🎨 Apenas Professores Especialistas',
+        TODOS: '👥 Toda a Equipe Escolar', PROFESSORES: '👨‍🏫 Todos os Professores',
+        REGENTES: '📘 Apenas Professores Regentes', ESPECIALISTAS: '🎨 Apenas Professores Especialistas',
         GESTAO: '👔 Apenas Gestão'
       };
       if (mapa[codigo]) return mapa[codigo];
@@ -4007,8 +4022,7 @@
       const pub = String(ev.publico || 'TODOS').toUpperCase().trim();
       if (pub === 'TODOS' || pub === 'PROFESSORES') return true;
       if (pub === 'GESTAO') return false;
-      const tipoProf = currentUser.professorData?.tipo || '';
-      const ehEspecialista = isProfessorEspecialista(tipoProf);
+      const ehEspecialista = isProfessorEspecialista(currentUser.professorData?.tipo || '');
       if (pub === 'REGENTES') return !ehEspecialista;
       if (pub === 'ESPECIALISTAS') return ehEspecialista;
       if (pub.startsWith('TURMA:')) {
@@ -4031,12 +4045,9 @@
       const eu = normalizarNome(currentUser.nome);
       if (!eu) return;
       const lista = eventosVisiveis || AGENDA_STATE.eventos.filter(usuarioPodeVerEventoAgenda);
-      lista.forEach(ev => {
-        AGENDA_STATE.assinaturas[ev.id] = `${ev.titulo}|${ev.data}|${ev.horaInicio}|${ev.atualizadoEm}`;
-      });
+      lista.forEach(ev => { AGENDA_STATE.assinaturas[ev.id] = `${ev.titulo}|${ev.data}|${ev.horaInicio}|${ev.atualizadoEm}`; });
       salvarAgendaVistaStorage(eu, AGENDA_STATE.assinaturas);
-      AGENDA_STATE.novosEventos = [];
-      AGENDA_STATE.novosCount = 0;
+      AGENDA_STATE.novosEventos = []; AGENDA_STATE.novosCount = 0;
       atualizarBadgeAgenda(0);
     }
 
@@ -4047,8 +4058,7 @@
       if (AGENDA_STATE.ultimoUsuario !== eu) {
         const salvos = carregarAgendaVistaStorage(eu);
         AGENDA_STATE.assinaturas = salvos || {};
-        AGENDA_STATE.novosEventos = [];
-        AGENDA_STATE.novosCount = 0;
+        AGENDA_STATE.novosEventos = []; AGENDA_STATE.novosCount = 0;
         AGENDA_STATE.primeiroCarregamento = (salvos === null);
         AGENDA_STATE.ultimoUsuario = eu;
         atualizarBadgeAgenda(0);
@@ -4067,28 +4077,22 @@
         const anterior = AGENDA_STATE.assinaturas[ev.id];
         const ehMeuProprio = normalizarNome(ev.criadoPor) === eu;
 
-        if (AGENDA_STATE.primeiroCarregamento) {
-          AGENDA_STATE.assinaturas[ev.id] = assinaturaAtual;
-          return;
-        }
+        if (AGENDA_STATE.primeiroCarregamento) { AGENDA_STATE.assinaturas[ev.id] = assinaturaAtual; return; }
 
         if (anterior !== assinaturaAtual && !ehMeuProprio) {
           const idxExistente = AGENDA_STATE.novosEventos.findIndex(x => x.id === ev.id);
-          const jaNotificadoMesmaVersao = idxExistente >= 0 && AGENDA_STATE.novosEventos[idxExistente]._assinatura === assinaturaAtual;
-
-          if (!jaNotificadoMesmaVersao) {
+          const jaNotificado = idxExistente >= 0 && AGENDA_STATE.novosEventos[idxExistente]._assinatura === assinaturaAtual;
+          if (!jaNotificado) {
             const itemNotif = { ...ev, _assinatura: assinaturaAtual, _atualizado: Boolean(anterior) };
             if (idxExistente >= 0) AGENDA_STATE.novosEventos[idxExistente] = itemNotif;
             else AGENDA_STATE.novosEventos.push(itemNotif);
-
             AGENDA_STATE.novosCount = AGENDA_STATE.novosEventos.length;
             mudou = true;
 
             const cat = AGENDA_CATEGORIAS[ev.categoria] || AGENDA_CATEGORIAS.EVENTO;
             mostrarPopupNotificacao({
               popupDomId: 'popup_agenda_' + String(ev.id).replace(/[^a-zA-Z0-9_]/g, ''),
-              tipo: 'agenda',
-              iconeCustom: cat.icone,
+              tipo: 'agenda', iconeCustom: cat.icone,
               tituloHtml: `${anterior ? '🔄 Agenda atualizada' : '📅 Novo compromisso na Agenda'}`,
               descricao: `${ev.titulo} — ${formatarDataISOParaBR(ev.data)}${ev.horaInicio ? ' às ' + ev.horaInicio : ''}`,
               data: `Por ${ev.criadoPor || 'Gestão'} • Clique para ver`
@@ -4105,36 +4109,29 @@
         salvarAgendaVistaStorage(eu, AGENDA_STATE.assinaturas);
         AGENDA_STATE.primeiroCarregamento = false;
       }
-
       if (mudou) atualizarBadgeAgenda(AGENDA_STATE.novosCount);
+    }
+
+    function aplicarEventosAgendaRecebidos(eventosRaw) {
+      AGENDA_STATE.eventos = (eventosRaw || []).map(e => ({
+        id: String(e.ID || e.id || ''), titulo: String(e.Titulo || ''),
+        data: normalizarDataISO(e.Data || ''), horaInicio: String(e.Hora_Inicio || '').slice(0, 5),
+        horaFim: String(e.Hora_Fim || '').slice(0, 5), categoria: String(e.Categoria || 'EVENTO').toUpperCase(),
+        publico: String(e.Publico_Alvo || 'TODOS').toUpperCase(), local: String(e.Local || ''),
+        descricao: String(e.Descricao || ''), criadoPor: String(e.Criado_Por || '').toUpperCase(),
+        cargo: String(e.Cargo || ''), atualizadoEm: String(e.Atualizado_Em || ''), cientes: String(e.Cientes || '')
+      })).filter(e => e.id && e.titulo && e.data);
+
+      const visiveis = AGENDA_STATE.eventos.filter(usuarioPodeVerEventoAgenda);
+      verificarNovosEventosAgendaPopup(visiveis);
+      if (!document.getElementById('agendaArea')?.classList.contains('hidden')) renderizarAgenda();
     }
 
     async function atualizarAgendaDoServidor(mostrarAviso = false) {
       if (!currentUser.cargo) return;
       const res = await enviarParaGAS('buscarAgenda', {});
       if (res && res.success && Array.isArray(res.eventos)) {
-        AGENDA_STATE.eventos = res.eventos.map(e => ({
-          id: String(e.ID || e.id || ''),
-          titulo: String(e.Titulo || ''),
-          data: normalizarDataISO(e.Data || ''),
-          horaInicio: String(e.Hora_Inicio || '').slice(0, 5),
-          horaFim: String(e.Hora_Fim || '').slice(0, 5),
-          categoria: String(e.Categoria || 'EVENTO').toUpperCase(),
-          publico: String(e.Publico_Alvo || 'TODOS').toUpperCase(),
-          local: String(e.Local || ''),
-          descricao: String(e.Descricao || ''),
-          criadoPor: String(e.Criado_Por || '').toUpperCase(),
-          cargo: String(e.Cargo || ''),
-          atualizadoEm: String(e.Atualizado_Em || ''),
-          cientes: String(e.Cientes || '')
-        })).filter(e => e.id && e.titulo && e.data);
-
-        const visiveis = AGENDA_STATE.eventos.filter(usuarioPodeVerEventoAgenda);
-        verificarNovosEventosAgendaPopup(visiveis);
-
-        if (!document.getElementById('agendaArea')?.classList.contains('hidden')) {
-          renderizarAgenda();
-        }
+        aplicarEventosAgendaRecebidos(res.eventos);
         if (mostrarAviso) mostrarToast('✅ Agenda atualizada!', 'success');
       }
     }
@@ -4144,9 +4141,7 @@
       const podeEditar = usuarioPodeEditarAgenda();
       document.getElementById('btnNovoEventoAgenda')?.classList.toggle('hidden', !podeEditar);
       document.getElementById('btnToggleAgendaIA')?.classList.toggle('hidden', !podeEditar);
-      if (!podeEditar) {
-        document.getElementById('agendaIAPanel')?.classList.add('hidden');
-      }
+      if (!podeEditar) document.getElementById('agendaIAPanel')?.classList.add('hidden');
       popularSelectPublicoAgenda();
       mudarVisaoAgenda(AGENDA_STATE.visao);
       atualizarAgendaDoServidor(false);
@@ -4155,14 +4150,14 @@
     function popularSelectPublicoAgenda() {
       const sel = document.getElementById('agendaEvPublico');
       if (!sel) return;
-      const turmas = Object.keys(db.turmas || {}).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      const turmas = (escolaData.turmas || Object.keys(db.turmas || {})).slice().sort((a, b) => a.localeCompare(b, 'pt-BR'));
       sel.innerHTML =
         '<option value="TODOS">👥 Toda a Equipe Escolar</option>' +
         '<option value="PROFESSORES">👨‍🏫 Todos os Professores</option>' +
         '<option value="REGENTES">📘 Apenas Professores Regentes</option>' +
         '<option value="ESPECIALISTAS">🎨 Apenas Professores Especialistas</option>' +
         '<option value="GESTAO">👔 Apenas Gestão</option>' +
-        (turmas.length ? '<optgroup label="Turma Específica">' + turmas.map(t => `<option value="TURMA:${escapeHtml(t)}">🏫 Turma ${escapeHtml(t)}</option>`).join('') + '</optgroup>' : '');
+        (turmas.length ? '<optgroup label="Turma Específica">' + turmas.map(t => `<option value="TURMA:${escapeHtml(t)}">🏫 Turma ${escapeHtml(labelTurma(t))}</option>`).join('') + '</optgroup>' : '');
     }
 
     function mudarVisaoAgenda(visao) {
@@ -4170,9 +4165,7 @@
       const ehMes = visao === 'mes';
       document.getElementById('agendaVisaoMes')?.classList.toggle('hidden', !ehMes);
       document.getElementById('agendaVisaoLista')?.classList.toggle('hidden', ehMes);
-
-      const bMes = document.getElementById('btnAgendaViewMes');
-      const bLista = document.getElementById('btnAgendaViewLista');
+      const bMes = document.getElementById('btnAgendaViewMes'), bLista = document.getElementById('btnAgendaViewLista');
       if (bMes && bLista) {
         bMes.className = `px-3.5 py-2 rounded-lg text-xs font-semibold transition ${ehMes ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`;
         bLista.className = `px-3.5 py-2 rounded-lg text-xs font-semibold transition ${!ehMes ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`;
@@ -4189,8 +4182,7 @@
 
     function irParaHojeAgenda() {
       const h = new Date();
-      AGENDA_STATE.ano = h.getFullYear();
-      AGENDA_STATE.mes = h.getMonth();
+      AGENDA_STATE.ano = h.getFullYear(); AGENDA_STATE.mes = h.getMonth();
       renderizarAgenda();
     }
 
@@ -4207,74 +4199,49 @@
     function renderizarBannerProximosAgenda(eventos) {
       const banner = document.getElementById('agendaBannerProximos');
       if (!banner) return;
-      const hoje = new Date();
-      const isoHoje = hoje.toISOString().split('T')[0];
-      const amanha = new Date(hoje.getTime() + 86400000);
-      const isoAmanha = amanha.toISOString().split('T')[0];
-
+      const isoHoje = getHojeISO();
+      const am = new Date(); am.setDate(am.getDate() + 1);
+      const isoAmanha = `${am.getFullYear()}-${String(am.getMonth() + 1).padStart(2, '0')}-${String(am.getDate()).padStart(2, '0')}`;
       const proximos = eventos.filter(e => e.data === isoHoje || e.data === isoAmanha);
       if (!proximos.length) { banner.classList.add('hidden'); return; }
 
       banner.classList.remove('hidden');
-      banner.innerHTML = `
-        <div class="text-xs font-bold text-amber-800 uppercase tracking-wide">⚡ Lembretes de Hoje e Amanhã</div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-          ${proximos.map(ev => {
-            const cat = AGENDA_CATEGORIAS[ev.categoria] || AGENDA_CATEGORIAS.EVENTO;
-            const diaTxt = ev.data === isoHoje ? 'HOJE' : 'AMANHÃ';
-            return `<div onclick="abrirDetalhesEventoAgenda('${ev.id}')" class="cursor-pointer bg-white/90 hover:bg-white border border-amber-200 rounded-lg px-3 py-2 flex items-center justify-between gap-2 transition">
-              <div class="min-w-0">
-                <div class="text-xs font-bold text-slate-800 truncate">${cat.icone} ${escapeHtml(ev.titulo)}</div>
-                <div class="text-[11px] text-slate-500">${diaTxt}${ev.horaInicio ? ' às ' + ev.horaInicio : ''}${ev.local ? ' • ' + escapeHtml(ev.local) : ''}</div>
-              </div>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${ev.data === isoHoje ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'} flex-shrink-0">${diaTxt}</span>
-            </div>`;
-          }).join('')}
-        </div>
-      `;
+      banner.innerHTML = `<div class="text-xs font-bold text-amber-800 uppercase tracking-wide">⚡ Lembretes de Hoje e Amanhã</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">${proximos.map(ev => {
+          const cat = AGENDA_CATEGORIAS[ev.categoria] || AGENDA_CATEGORIAS.EVENTO;
+          const diaTxt = ev.data === isoHoje ? 'HOJE' : 'AMANHÃ';
+          return `<div onclick="abrirDetalhesEventoAgenda('${ev.id}')" class="cursor-pointer bg-white/90 hover:bg-white border border-amber-200 rounded-lg px-3 py-2 flex items-center justify-between gap-2 transition">
+            <div class="min-w-0"><div class="text-xs font-bold text-slate-800 truncate">${cat.icone} ${escapeHtml(ev.titulo)}</div>
+            <div class="text-[11px] text-slate-500">${diaTxt}${ev.horaInicio ? ' às ' + ev.horaInicio : ''}${ev.local ? ' • ' + escapeHtml(ev.local) : ''}</div></div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${ev.data === isoHoje ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'} flex-shrink-0">${diaTxt}</span></div>`;
+        }).join('')}</div>`;
     }
 
     function renderizarAgenda() {
       const eventos = getEventosAgendaFiltrados();
       renderizarBannerProximosAgenda(eventos);
-
-      if (AGENDA_STATE.visao === 'mes') {
-        renderizarGradeMensalAgenda(eventos);
-      } else {
-        renderizarListaAgenda(eventos);
-      }
+      if (AGENDA_STATE.visao === 'mes') renderizarGradeMensalAgenda(eventos);
+      else renderizarListaAgenda(eventos);
     }
 
     function renderizarGradeMensalAgenda(eventos) {
-      const grade = document.getElementById('agendaGradeDias');
-      const titulo = document.getElementById('agendaMesTitulo');
+      const grade = document.getElementById('agendaGradeDias'), titulo = document.getElementById('agendaMesTitulo');
       if (!grade || !titulo) return;
-
       const ano = AGENDA_STATE.ano, mes = AGENDA_STATE.mes;
-      const nomeMes = new Date(ano, mes, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-      titulo.textContent = nomeMes;
-
+      titulo.textContent = new Date(ano, mes, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
       const primeiroDiaSemana = new Date(ano, mes, 1).getDay();
       const totalDiasMes = new Date(ano, mes + 1, 0).getDate();
-      const isoHoje = new Date().toISOString().split('T')[0];
+      const isoHoje = getHojeISO();
 
       const porDia = {};
-      eventos.forEach(ev => {
-        if (!porDia[ev.data]) porDia[ev.data] = [];
-        porDia[ev.data].push(ev);
-      });
+      eventos.forEach(ev => { if (!porDia[ev.data]) porDia[ev.data] = []; porDia[ev.data].push(ev); });
 
       let html = '';
-      for (let i = 0; i < primeiroDiaSemana; i++) {
-        html += `<div class="agenda-cell bg-slate-50/70 p-2"></div>`;
-      }
-
+      for (let i = 0; i < primeiroDiaSemana; i++) html += `<div class="agenda-cell bg-slate-50/70 p-2"></div>`;
       for (let dia = 1; dia <= totalDiasMes; dia++) {
         const iso = `${ano}-${String(mes + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
-        const evsDia = porDia[iso] || [];
-        const ehHoje = iso === isoHoje;
+        const evsDia = porDia[iso] || [], ehHoje = iso === isoHoje;
         const clickDia = usuarioPodeEditarAgenda() ? `onclick="abrirModalNovoEventoAgenda('${iso}')"` : '';
-
         html += `<div ${clickDia} class="agenda-cell p-1.5 sm:p-2 ${ehHoje ? 'hoje' : 'bg-white'} ${usuarioPodeEditarAgenda() ? 'cursor-pointer' : ''} flex flex-col gap-1">
           <div class="flex justify-between items-center">
             <span class="text-xs font-bold ${ehHoje ? 'bg-indigo-600 text-white w-6 h-6 rounded-full flex items-center justify-center' : 'text-slate-700'}">${dia}</span>
@@ -4283,30 +4250,24 @@
           <div class="space-y-1 overflow-hidden">
             ${evsDia.slice(0, 3).map(ev => {
               const cat = AGENDA_CATEGORIAS[ev.categoria] || AGENDA_CATEGORIAS.EVENTO;
-              return `<div onclick="event.stopPropagation();abrirDetalhesEventoAgenda('${ev.id}')" title="${escapeHtml(ev.titulo)}"
-                           class="cursor-pointer px-1.5 py-0.5 rounded border text-[10px] font-semibold truncate ${cat.pill}">
-                ${ev.horaInicio ? ev.horaInicio + ' ' : ''}${escapeHtml(ev.titulo)}
-              </div>`;
+              return `<div onclick="event.stopPropagation();abrirDetalhesEventoAgenda('${ev.id}')" title="${escapeHtml(ev.titulo)}" class="cursor-pointer px-1.5 py-0.5 rounded border text-[10px] font-semibold truncate ${cat.pill}">${ev.horaInicio ? ev.horaInicio + ' ' : ''}${escapeHtml(ev.titulo)}</div>`;
             }).join('')}
             ${evsDia.length > 3 ? `<div class="text-[10px] text-indigo-600 font-bold pl-1">+${evsDia.length - 3} mais</div>` : ''}
-          </div>
-        </div>`;
+          </div></div>`;
       }
-
       grade.innerHTML = html;
     }
 
     function renderizarListaAgenda(eventos) {
       const box = document.getElementById('agendaVisaoLista');
       if (!box) return;
-      const isoHoje = new Date().toISOString().split('T')[0];
+      const isoHoje = getHojeISO();
       const futuros = eventos.filter(e => e.data >= isoHoje);
       const passados = eventos.filter(e => e.data < isoHoje).reverse().slice(0, 10);
 
       const renderCard = (ev, passado = false) => {
         const cat = AGENDA_CATEGORIAS[ev.categoria] || AGENDA_CATEGORIAS.EVENTO;
-        const cientes = parseListaCientes(ev.cientes);
-        const jaCiente = usuarioJaDeuCiente(ev);
+        const cientes = parseListaCientes(ev.cientes), jaCiente = usuarioJaDeuCiente(ev);
         return `<div onclick="abrirDetalhesEventoAgenda('${ev.id}')" class="cursor-pointer bg-white hover:shadow-md border border-l-4 ${cat.border} rounded-xl p-4 flex flex-wrap justify-between items-center gap-3 transition ${passado ? 'opacity-65' : ''}">
           <div class="min-w-0 flex-1 space-y-1">
             <div class="flex flex-wrap items-center gap-2">
@@ -4314,27 +4275,18 @@
               <span class="text-xs font-bold text-indigo-700">📅 ${formatarDataISOParaBR(ev.data)}${ev.horaInicio ? ' • 🕒 ' + ev.horaInicio + (ev.horaFim ? ' às ' + ev.horaFim : '') : ''}</span>
             </div>
             <div class="font-bold text-slate-800 text-sm">${escapeHtml(ev.titulo)}</div>
-            <div class="text-xs text-slate-500 flex flex-wrap gap-3">
-              <span>${escapeHtml(formatarPublicoAlvoLabel(ev.publico))}</span>
-              ${ev.local ? `<span>📍 ${escapeHtml(ev.local)}</span>` : ''}
-            </div>
+            <div class="text-xs text-slate-500 flex flex-wrap gap-3"><span>${escapeHtml(formatarPublicoAlvoLabel(ev.publico))}</span>${ev.local ? `<span>📍 ${escapeHtml(ev.local)}</span>` : ''}</div>
           </div>
           <div class="flex items-center gap-2 flex-shrink-0">
             ${jaCiente ? '<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-bold">✅ Ciente</span>' : ''}
             ${usuarioPodeEditarAgenda() ? `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold">👁️ ${cientes.length}</span>` : ''}
-          </div>
-        </div>`;
+          </div></div>`;
       };
 
-      let html = '';
-      if (futuros.length) {
-        html += `<h4 class="text-xs font-bold text-slate-500 uppercase px-1">Próximos Compromissos (${futuros.length})</h4>` + futuros.map(e => renderCard(e, false)).join('');
-      } else {
-        html += '<div class="bg-white rounded-xl border p-8 text-center text-slate-400 text-sm">Nenhum compromisso futuro agendado.</div>';
-      }
-      if (passados.length) {
-        html += `<h4 class="text-xs font-bold text-slate-400 uppercase px-1 pt-4">Anteriores Recentes</h4>` + passados.map(e => renderCard(e, true)).join('');
-      }
+      let html = futuros.length
+        ? `<h4 class="text-xs font-bold text-slate-500 uppercase px-1">Próximos Compromissos (${futuros.length})</h4>` + futuros.map(e => renderCard(e, false)).join('')
+        : '<div class="bg-white rounded-xl border p-8 text-center text-slate-400 text-sm">Nenhum compromisso futuro agendado.</div>';
+      if (passados.length) html += `<h4 class="text-xs font-bold text-slate-400 uppercase px-1 pt-4">Anteriores Recentes</h4>` + passados.map(e => renderCard(e, true)).join('');
       box.innerHTML = html;
     }
 
@@ -4342,38 +4294,25 @@
       const dataLimpa = ev.data.replace(/-/g, '');
       let datesParam = '';
       if (ev.horaInicio) {
-        const ini = ev.horaInicio.replace(':', '') + '00';
-        const fim = (ev.horaFim || ev.horaInicio).replace(':', '') + '00';
-        datesParam = `${dataLimpa}T${ini}/${dataLimpa}T${fim}`;
+        datesParam = `${dataLimpa}T${ev.horaInicio.replace(':', '')}00/${dataLimpa}T${(ev.horaFim || ev.horaInicio).replace(':', '')}00`;
       } else {
-        const prox = new Date(ev.data + 'T12:00:00');
-        prox.setDate(prox.getDate() + 1);
-        datesParam = `${dataLimpa}/${prox.toISOString().split('T')[0].replace(/-/g, '')}`;
+        const prox = new Date(ev.data + 'T12:00:00'); prox.setDate(prox.getDate() + 1);
+        datesParam = `${dataLimpa}/${prox.getFullYear()}${String(prox.getMonth() + 1).padStart(2, '0')}${String(prox.getDate()).padStart(2, '0')}`;
       }
-      const params = new URLSearchParams({
-        action: 'TEMPLATE',
-        text: `[EMEF Aureliano] ${ev.titulo}`,
-        dates: datesParam,
-        ctz: 'America/Sao_Paulo',
+      return `https://calendar.google.com/calendar/render?` + new URLSearchParams({
+        action: 'TEMPLATE', text: `[EMEF Aureliano] ${ev.titulo}`, dates: datesParam, ctz: 'America/Sao_Paulo',
         details: `${ev.descricao || ''}\n\nPúblico: ${formatarPublicoAlvoLabel(ev.publico)}\nRegistrado por: ${ev.criadoPor || 'Gestão'}`,
         location: ev.local || 'EMEF Cel. Aureliano Junqueira Franco'
-      });
-      return `https://calendar.google.com/calendar/render?${params.toString()}`;
+      }).toString();
     }
 
     function abrirDetalhesEventoAgenda(id) {
       const ev = AGENDA_STATE.eventos.find(e => e.id === id);
       if (!ev) return;
       const cat = AGENDA_CATEGORIAS[ev.categoria] || AGENDA_CATEGORIAS.EVENTO;
-      const cientes = parseListaCientes(ev.cientes);
-      const jaCiente = usuarioJaDeuCiente(ev);
-      const podeEditar = usuarioPodeEditarAgenda();
+      const cientes = parseListaCientes(ev.cientes), jaCiente = usuarioJaDeuCiente(ev), podeEditar = usuarioPodeEditarAgenda();
 
-      document.getElementById('detalheAgendaHeader').innerHTML = `
-        <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border mb-1 ${cat.pill}">${cat.icone} ${cat.label}</span>
-        <h3 class="font-bold text-slate-800 text-base">${escapeHtml(ev.titulo)}</h3>
-      `;
-
+      document.getElementById('detalheAgendaHeader').innerHTML = `<span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border mb-1 ${cat.pill}">${cat.icone} ${cat.label}</span><h3 class="font-bold text-slate-800 text-base">${escapeHtml(ev.titulo)}</h3>`;
       document.getElementById('detalheAgendaCorpo').innerHTML = `
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl border text-xs">
           <div><strong class="text-slate-500">📅 Data:</strong> ${formatarDataISOParaBR(ev.data)}</div>
@@ -4383,32 +4322,14 @@
         </div>
         ${ev.descricao ? `<div class="bg-white border rounded-xl p-3 text-xs whitespace-pre-wrap leading-relaxed">${escapeHtml(ev.descricao)}</div>` : ''}
         <div class="text-[11px] text-slate-400">Criado/atualizado por <b>${escapeHtml(ev.criadoPor || 'Gestão')}</b>${ev.atualizadoEm ? ' em ' + escapeHtml(ev.atualizadoEm) : ''}</div>
-        ${podeEditar ? `
-          <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 text-xs">
-            <div class="font-bold text-emerald-800 mb-1">👁️ Confirmações de Leitura (${cientes.length})</div>
-            <div class="text-emerald-700">${cientes.length ? cientes.map(c => `<span class="inline-block bg-white border border-emerald-200 rounded-full px-2 py-0.5 mr-1 mb-1 text-[11px]">${escapeHtml(c)}</span>`).join('') : 'Ninguém confirmou ciente ainda.'}</div>
-          </div>
-        ` : ''}
-      `;
+        ${podeEditar ? `<div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 text-xs"><div class="font-bold text-emerald-800 mb-1">👁️ Confirmações de Leitura (${cientes.length})</div><div class="text-emerald-700">${cientes.length ? cientes.map(c => `<span class="inline-block bg-white border border-emerald-200 rounded-full px-2 py-0.5 mr-1 mb-1 text-[11px]">${escapeHtml(c)}</span>`).join('') : 'Ninguém confirmou ciente ainda.'}</div></div>` : ''}`;
 
       document.getElementById('detalheAgendaAcoes').innerHTML = `
         <div class="flex flex-wrap gap-2">
-          ${jaCiente
-            ? '<span class="px-3 py-2 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold">✅ Você já confirmou ciente</span>'
-            : `<button onclick="confirmarCienteEventoAgenda('${ev.id}')" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">✅ Confirmar Ciente</button>`
-          }
-          <a href="${gerarLinkGoogleAgenda(ev)}" target="_blank" class="px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold">
-            <i class="fa-brands fa-google mr-1"></i> Salvar no Google Agenda
-          </a>
+          ${jaCiente ? '<span class="px-3 py-2 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold">✅ Você já confirmou ciente</span>' : `<button onclick="confirmarCienteEventoAgenda('${ev.id}')" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">✅ Confirmar Ciente</button>`}
+          <a href="${gerarLinkGoogleAgenda(ev)}" target="_blank" class="px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold"><i class="fa-brands fa-google mr-1"></i> Salvar no Google Agenda</a>
         </div>
-        ${podeEditar ? `
-          <div class="flex gap-2">
-            <button onclick="fecharModal('modalDetalhesAgenda');abrirModalEditarEventoAgenda('${ev.id}')" class="px-3 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-semibold">✏️ Editar</button>
-            <button onclick="excluirEventoAgendaConfirmar('${ev.id}')" class="px-3 py-2 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold">🗑️ Excluir</button>
-          </div>
-        ` : ''}
-      `;
-
+        ${podeEditar ? `<div class="flex gap-2"><button onclick="fecharModal('modalDetalhesAgenda');abrirModalEditarEventoAgenda('${ev.id}')" class="px-3 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-semibold">✏️ Editar</button><button onclick="excluirEventoAgendaConfirmar('${ev.id}')" class="px-3 py-2 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold">🗑️ Excluir</button></div>` : ''}`;
       document.getElementById('modalDetalhesAgenda').classList.add('active');
     }
 
@@ -4418,7 +4339,7 @@
       document.getElementById('modalEventoAgendaTitulo').textContent = '📅 Novo Compromisso';
       document.getElementById('formEventoAgenda').reset();
       document.getElementById('agendaEvId').value = '';
-      document.getElementById('agendaEvData').value = dataPreenchida || new Date().toISOString().split('T')[0];
+      document.getElementById('agendaEvData').value = dataPreenchida || getHojeISO();
       document.getElementById('modalEventoAgenda').classList.add('active');
     }
 
@@ -4445,8 +4366,7 @@
       if (!usuarioPodeEditarAgenda()) return;
       const btn = document.getElementById('btnSalvarEventoAgenda');
       btn.disabled = true; btn.textContent = '⏳ Salvando...';
-
-      const payload = {
+      const res = await enviarParaGAS('salvarEventoAgenda', {
         ID: document.getElementById('agendaEvId').value || '',
         Titulo: document.getElementById('agendaEvTitulo').value.trim(),
         Data: document.getElementById('agendaEvData').value,
@@ -4456,35 +4376,26 @@
         Publico_Alvo: document.getElementById('agendaEvPublico').value,
         Local: document.getElementById('agendaEvLocal').value.trim(),
         Descricao: document.getElementById('agendaEvDescricao').value.trim(),
-        Criado_Por: currentUser.nome,
-        Cargo: currentUser.cargo
-      };
-
-      const res = await enviarParaGAS('salvarEventoAgenda', payload);
+        Criado_Por: currentUser.nome, Cargo: currentUser.cargo
+      });
       btn.disabled = false; btn.textContent = '💾 Salvar Compromisso';
-
       if (res && res.success) {
         fecharModal('modalEventoAgenda');
         mostrarToast('✅ Compromisso salvo na Agenda Escolar!', 'success');
         await atualizarAgendaDoServidor(false);
         renderizarAgenda();
-      } else {
-        mostrarToast('❌ ' + (res?.error || 'Erro ao salvar compromisso.'), 'error');
-      }
+      } else mostrarToast('❌ ' + (res?.error || 'Erro ao salvar compromisso.'), 'error');
     }
 
     async function excluirEventoAgendaConfirmar(id) {
-      if (!usuarioPodeEditarAgenda()) return;
-      if (!confirm('Deseja realmente excluir este compromisso da agenda?')) return;
+      if (!usuarioPodeEditarAgenda() || !confirm('Deseja realmente excluir este compromisso da agenda?')) return;
       const res = await enviarParaGAS('excluirEventoAgenda', { id });
       if (res && res.success) {
         fecharModal('modalDetalhesAgenda');
         AGENDA_STATE.eventos = AGENDA_STATE.eventos.filter(e => e.id !== id);
         renderizarAgenda();
         mostrarToast('🗑️ Compromisso excluído.', 'info');
-      } else {
-        mostrarToast('❌ ' + (res?.error || 'Erro ao excluir.'), 'error');
-      }
+      } else mostrarToast('❌ ' + (res?.error || 'Erro ao excluir.'), 'error');
     }
 
     async function confirmarCienteEventoAgenda(id) {
@@ -4493,15 +4404,11 @@
       const res = await enviarParaGAS('confirmarCienteAgenda', { id, usuario: currentUser.nome });
       if (res && res.success) {
         ev.cientes = res.cientes || ev.cientes;
-        renderizarAgenda();
-        abrirDetalhesEventoAgenda(id);
+        renderizarAgenda(); abrirDetalhesEventoAgenda(id);
         mostrarToast('✅ Confirmação registrada!', 'success');
-      } else {
-        mostrarToast('❌ ' + (res?.error || 'Erro ao confirmar ciente.'), 'error');
-      }
+      } else mostrarToast('❌ ' + (res?.error || 'Erro ao confirmar ciente.'), 'error');
     }
 
-    // ==================== ASSISTENTE IA DA AGENDA (EXCLUSIVO GESTÃO) ====================
     function togglePainelAgendaIA(forcar = null) {
       if (!usuarioPodeEditarAgenda()) return;
       const panel = document.getElementById('agendaIAPanel');
@@ -4513,18 +4420,12 @@
 
     function preencherExemploIA(textoExemplo) {
       const el = document.getElementById('agendaIAPrompt');
-      if (!el) return;
-      el.value = textoExemplo;
-      el.focus();
+      if (el) { el.value = textoExemplo; el.focus(); }
     }
 
     function limparPreviaAgendaIA(limparPrompt = false) {
-      AGENDA_STATE.iaPrevia = [];
-      AGENDA_STATE.iaResumo = '';
-      if (limparPrompt) {
-        const inp = document.getElementById('agendaIAPrompt');
-        if (inp) inp.value = '';
-      }
+      AGENDA_STATE.iaPrevia = []; AGENDA_STATE.iaResumo = '';
+      if (limparPrompt) { const inp = document.getElementById('agendaIAPrompt'); if (inp) inp.value = ''; }
       const box = document.getElementById('agendaIAPreviaBox');
       if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
     }
@@ -4539,17 +4440,12 @@
       const conflitos = [];
       const iniNovo = horaParaMinutos(evNovo.Hora_Inicio);
       const fimNovo = horaParaMinutos(evNovo.Hora_Fim) ?? (iniNovo !== null ? iniNovo + 60 : null);
-
       (listaExistente || []).forEach(ex => {
         if (ex.data !== evNovo.Data) return;
         const iniEx = horaParaMinutos(ex.horaInicio);
         const fimEx = horaParaMinutos(ex.horaFim) ?? (iniEx !== null ? iniEx + 60 : null);
-
-        // Se qualquer um for dia todo ou se houver sobreposição de horário
-        const sobrepoe = (iniNovo === null || iniEx === null) || (iniNovo < fimEx && fimNovo > iniEx);
-        if (sobrepoe) {
-          const horarioEx = ex.horaInicio ? `${ex.horaInicio}${ex.horaFim ? '–' + ex.horaFim : ''}` : 'Dia todo';
-          conflitos.push(`${ex.titulo} (${horarioEx})`);
+        if ((iniNovo === null || iniEx === null) || (iniNovo < fimEx && fimNovo > iniEx)) {
+          conflitos.push(`${ex.titulo} (${ex.horaInicio ? `${ex.horaInicio}${ex.horaFim ? '–' + ex.horaFim : ''}` : 'Dia todo'})`);
         }
       });
       return conflitos;
@@ -4559,64 +4455,37 @@
       if (!usuarioPodeEditarAgenda()) return;
       const promptEl = document.getElementById('agendaIAPrompt');
       const promptTxt = (promptEl?.value || '').trim();
-      if (!promptTxt) {
-        mostrarToast('⚠️ Descreva o que deseja agendar.', 'warning');
-        promptEl?.focus();
-        return;
-      }
+      if (!promptTxt) { mostrarToast('⚠️ Descreva o que deseja agendar.', 'warning'); promptEl?.focus(); return; }
 
       const btn = document.getElementById('btnGerarAgendaIA');
-      btn.disabled = true;
-      btn.textContent = '⏳ Analisando com IA...';
-
-      const turmas = Object.keys(db.turmas || {}).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      btn.disabled = true; btn.textContent = '⏳ Analisando com IA...';
+      const turmas = (escolaData.turmas || Object.keys(db.turmas || {})).slice().sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
       try {
-        const res = await enviarParaGAS('gerarEventosAgendaIA', {
-          prompt: promptTxt,
-          cargo: currentUser.cargo,
-          usuario: currentUser.nome,
-          turmas: turmas
-        });
-
-        if (!res || !res.success) {
-          mostrarToast('❌ ' + (res?.error || 'Não foi possível gerar os eventos com a IA.'), 'error');
-          return;
-        }
-
+        const res = await enviarParaGAS('gerarEventosAgendaIA', { prompt: promptTxt, cargo: currentUser.cargo, usuario: currentUser.nome, turmas });
+        if (!res || !res.success) { mostrarToast('❌ ' + (res?.error || 'Não foi possível gerar os eventos com a IA.'), 'error'); return; }
         const eventosIA = Array.isArray(res.eventos) ? res.eventos : [];
-        if (!eventosIA.length) {
-          mostrarToast('⚠️ A IA não identificou nenhum evento válido no texto informado.', 'warning');
-          return;
-        }
+        if (!eventosIA.length) { mostrarToast('⚠️ A IA não identificou nenhum evento válido.', 'warning'); return; }
 
         AGENDA_STATE.iaResumo = res.resumo || '';
         AGENDA_STATE.iaPrevia = eventosIA.map(ev => ({
-          Titulo: String(ev.Titulo || '').trim(),
-          Data: normalizarDataISO(ev.Data || ''),
-          Hora_Inicio: String(ev.Hora_Inicio || '').slice(0, 5),
-          Hora_Fim: String(ev.Hora_Fim || '').slice(0, 5),
+          Titulo: String(ev.Titulo || '').trim(), Data: normalizarDataISO(ev.Data || ''),
+          Hora_Inicio: String(ev.Hora_Inicio || '').slice(0, 5), Hora_Fim: String(ev.Hora_Fim || '').slice(0, 5),
           Categoria: AGENDA_CATEGORIAS[String(ev.Categoria || '').toUpperCase()] ? String(ev.Categoria).toUpperCase() : 'EVENTO',
           Publico_Alvo: String(ev.Publico_Alvo || 'TODOS').toUpperCase().trim(),
-          Local: String(ev.Local || '').trim(),
-          Descricao: String(ev.Descricao || '').trim()
+          Local: String(ev.Local || '').trim(), Descricao: String(ev.Descricao || '').trim()
         })).filter(ev => ev.Titulo && ev.Data);
-
         renderizarPreviaAgendaIA();
       } catch (err) {
         mostrarToast('❌ Erro ao consultar IA: ' + err.message, 'error');
       } finally {
-        btn.disabled = false;
-        btn.textContent = '✨ Gerar Prévia com IA';
+        btn.disabled = false; btn.textContent = '✨ Gerar Prévia com IA';
       }
     }
 
     function removerItemPreviaIA(idx) {
       AGENDA_STATE.iaPrevia.splice(idx, 1);
-      if (!AGENDA_STATE.iaPrevia.length) {
-        limparPreviaAgendaIA(false);
-        return;
-      }
+      if (!AGENDA_STATE.iaPrevia.length) return limparPreviaAgendaIA(false);
       renderizarPreviaAgendaIA();
     }
 
@@ -4629,84 +4498,49 @@
       let totalConflitos = 0;
       const cardsHtml = lista.map((ev, idx) => {
         const cat = AGENDA_CATEGORIAS[ev.Categoria] || AGENDA_CATEGORIAS.EVENTO;
-        const conflitosExistentes = detectarConflitosComAgenda(ev, AGENDA_STATE.eventos);
-        // Verifica também conflito entre os próprios itens da prévia
-        const outrosDaPrevia = lista
-          .filter((_, i) => i !== idx)
-          .map(o => ({ data: o.Data, horaInicio: o.Hora_Inicio, horaFim: o.Hora_Fim, titulo: `[Prévia] ${o.Titulo}` }));
-        const conflitosInternos = detectarConflitosComAgenda(ev, outrosDaPrevia);
-        const todosConflitos = [...conflitosExistentes, ...conflitosInternos];
+        const outros = lista.filter((_, i) => i !== idx).map(o => ({ data: o.Data, horaInicio: o.Hora_Inicio, horaFim: o.Hora_Fim, titulo: `[Prévia] ${o.Titulo}` }));
+        const todosConflitos = [...detectarConflitosComAgenda(ev, AGENDA_STATE.eventos), ...detectarConflitosComAgenda(ev, outros)];
         if (todosConflitos.length) totalConflitos++;
-
         return `<div class="bg-white border ${todosConflitos.length ? 'border-amber-400 ring-1 ring-amber-200' : 'border-slate-200'} border-l-4 ${cat.border} rounded-xl p-3 flex justify-between items-start gap-3">
           <div class="min-w-0 flex-1 space-y-1">
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${cat.pill}">${cat.icone} ${cat.label}</span>
-              <span class="text-xs font-bold text-indigo-700">📅 ${formatarDataISOParaBR(ev.Data)}${ev.Hora_Inicio ? ' • 🕒 ' + ev.Hora_Inicio + (ev.Hora_Fim ? ' às ' + ev.Hora_Fim : '') : ' • Dia todo'}</span>
+              <span class="text-xs font-bold text-indigo-700">📅 ${formatarDataISOParaBR(ev.Data)}${ev.Hora_Inicio ? ' • 🕒 ' + ev.Hora_Inicio + (ev.Hora_Fim ? ' às ' + ev.horaFim : '') : ' • Dia todo'}</span>
             </div>
             <div class="font-bold text-slate-800 text-xs sm:text-sm">${escapeHtml(ev.Titulo)}</div>
-            <div class="text-[11px] text-slate-500 flex flex-wrap gap-3">
-              <span>${escapeHtml(formatarPublicoAlvoLabel(ev.Publico_Alvo))}</span>
-              ${ev.Local ? `<span>📍 ${escapeHtml(ev.Local)}</span>` : ''}
-            </div>
+            <div class="text-[11px] text-slate-500 flex flex-wrap gap-3"><span>${escapeHtml(formatarPublicoAlvoLabel(ev.Publico_Alvo))}</span>${ev.Local ? `<span>📍 ${escapeHtml(ev.Local)}</span>` : ''}</div>
             ${ev.Descricao ? `<div class="text-[11px] text-slate-600">${escapeHtml(ev.Descricao)}</div>` : ''}
-            ${todosConflitos.length ? `
-              <div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-[11px] text-amber-900">
-                <strong>⚠️ Conflito de horário detectado:</strong> ${escapeHtml(todosConflitos.join(' • '))}
-              </div>
-            ` : ''}
+            ${todosConflitos.length ? `<div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-[11px] text-amber-900"><strong>⚠️ Conflito:</strong> ${escapeHtml(todosConflitos.join(' • '))}</div>` : ''}
           </div>
-          <button type="button" onclick="removerItemPreviaIA(${idx})" title="Remover da prévia" class="text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg text-xs font-bold flex-shrink-0">✕</button>
-        </div>`;
+          <button type="button" onclick="removerItemPreviaIA(${idx})" class="text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg text-xs font-bold flex-shrink-0">✕</button></div>`;
       }).join('');
 
       box.classList.remove('hidden');
-      box.innerHTML = `
-        <div class="flex flex-wrap justify-between items-center gap-2">
-          <div class="text-xs font-bold text-violet-900">
-            📋 Prévia: ${lista.length} ${lista.length === 1 ? 'compromisso pronto' : 'compromissos prontos'} para salvar
-            ${totalConflitos > 0 ? `<span class="ml-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">⚠️ ${totalConflitos} conflito(s)</span>` : '<span class="ml-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">✅ Sem conflitos</span>'}
-          </div>
-        </div>
+      box.innerHTML = `<div class="flex flex-wrap justify-between items-center gap-2"><div class="text-xs font-bold text-violet-900">📋 Prévia: ${lista.length} compromisso(s) ${totalConflitos > 0 ? `<span class="ml-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">⚠️ ${totalConflitos} conflito(s)</span>` : '<span class="ml-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">✅ Sem conflitos</span>'}</div></div>
         ${AGENDA_STATE.iaResumo ? `<div class="text-xs text-violet-800 bg-violet-100/70 border border-violet-200 rounded-lg px-3 py-2">💡 ${escapeHtml(AGENDA_STATE.iaResumo)}</div>` : ''}
         <div class="space-y-2 max-h-[340px] overflow-y-auto pr-1">${cardsHtml}</div>
         <div class="flex flex-wrap justify-end gap-2 pt-2">
           <button type="button" onclick="limparPreviaAgendaIA(false)" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Cancelar Prévia</button>
-          <button type="button" id="btnConfirmarLoteIA" onclick="confirmarSalvarEventosIA()" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold shadow-sm transition">
-            ✅ Confirmar e Salvar ${lista.length} na Agenda
-          </button>
-        </div>
-      `;
+          <button type="button" id="btnConfirmarLoteIA" onclick="confirmarSalvarEventosIA()" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold shadow-sm transition">✅ Confirmar e Salvar ${lista.length} na Agenda</button>
+        </div>`;
     }
 
     async function confirmarSalvarEventosIA() {
       if (!usuarioPodeEditarAgenda() || !AGENDA_STATE.iaPrevia.length) return;
       const btn = document.getElementById('btnConfirmarLoteIA');
-      btn.disabled = true;
-      btn.textContent = '⏳ Salvando na Agenda...';
-
+      btn.disabled = true; btn.textContent = '⏳ Salvando na Agenda...';
       try {
-        const res = await enviarParaGAS('salvarLoteAgenda', {
-          eventos: AGENDA_STATE.iaPrevia,
-          Criado_Por: currentUser.nome,
-          Cargo: currentUser.cargo
-        });
-
+        const res = await enviarParaGAS('salvarLoteAgenda', { eventos: AGENDA_STATE.iaPrevia, Criado_Por: currentUser.nome, Cargo: currentUser.cargo });
         if (res && res.success) {
-          const qtd = res.salvos || AGENDA_STATE.iaPrevia.length;
-          limparPreviaAgendaIA(true);
-          togglePainelAgendaIA(false);
-          mostrarToast(`✅ ${qtd} compromisso(s) adicionado(s) à Agenda Escolar!`, 'success');
-          await atualizarAgendaDoServidor(false);
-          renderizarAgenda();
+          limparPreviaAgendaIA(true); togglePainelAgendaIA(false);
+          mostrarToast(`✅ ${res.salvos || AGENDA_STATE.iaPrevia.length} compromisso(s) adicionado(s)!`, 'success');
+          await atualizarAgendaDoServidor(false); renderizarAgenda();
         } else {
-          btn.disabled = false;
-          btn.textContent = `✅ Confirmar e Salvar ${AGENDA_STATE.iaPrevia.length} na Agenda`;
+          btn.disabled = false; btn.textContent = `✅ Confirmar e Salvar ${AGENDA_STATE.iaPrevia.length} na Agenda`;
           mostrarToast('❌ ' + (res?.error || 'Erro ao salvar eventos.'), 'error');
         }
       } catch (err) {
-        btn.disabled = false;
-        btn.textContent = `✅ Confirmar e Salvar ${AGENDA_STATE.iaPrevia.length} na Agenda`;
+        btn.disabled = false; btn.textContent = `✅ Confirmar e Salvar ${AGENDA_STATE.iaPrevia.length} na Agenda`;
         mostrarToast('❌ Erro: ' + err.message, 'error');
       }
     }
@@ -5619,18 +5453,17 @@
       mostrarToast('🔄 Planilha sincronizada!', 'info');
     }
     
-// ==================== [BLOCO 29] CHAT INTERNO DA EQUIPE, DIGITANDO (...), POPUPS & NOTIFICAÇÕES ====================
+// ==================== [BLOCO 29] CHAT INTERNO, DIGITANDO (...), POPUPS & NOTIFICAÇÕES ====================
     const CHAT = {
       aberto: false, contatoAtual: null, contatos: [],
-      usuario: null, perfil: null, poll: null, pollTyping: null, enviando: false,
+      usuario: null, perfil: null, enviando: false,
       naoLidasAnteriores: {}, primeiroCarregamento: true, ultimoSinalTyping: 0
     };
 
     function tocarSomNotificacao() {
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
+        const o = ctx.createOscillator(), g = ctx.createGain();
         o.connect(g); g.connect(ctx.destination);
         o.frequency.value = 880; o.type = 'sine';
         g.gain.setValueAtTime(0.0001, ctx.currentTime);
@@ -5643,11 +5476,7 @@
     function mostrarPopupNotificacao(n, onClickCallback = null) {
       const container = document.getElementById('popupContainer');
       if (!container) return;
-
-      if (n.popupDomId) {
-        const antigo = document.getElementById(n.popupDomId);
-        if (antigo) antigo.remove();
-      }
+      if (n.popupDomId) document.getElementById(n.popupDomId)?.remove();
 
       const popup = document.createElement('div');
       if (n.popupDomId) popup.id = n.popupDomId;
@@ -5659,19 +5488,17 @@
           <div class="text-slate-600 text-xs break-words">${escapeHtml(n.descricao || '')}</div>
           <div class="text-slate-400 text-[10px] mt-1">${escapeHtml(n.data || getDataAtualFormatada())}</div>
         </div>
-        <button class="popup-close text-slate-400 hover:text-slate-700 text-lg leading-none" aria-label="Fechar">×</button>
-      `;
+        <button class="popup-close text-slate-400 hover:text-slate-700 text-lg leading-none" aria-label="Fechar">×</button>`;
 
       if (onClickCallback) {
-        popup.addEventListener('click', (e) => {
+        popup.addEventListener('click', e => {
           if (e.target.classList.contains('popup-close')) return;
           onClickCallback();
           popup.classList.remove('show');
           setTimeout(() => popup.remove(), 300);
         });
       }
-
-      popup.querySelector('.popup-close').addEventListener('click', (e) => {
+      popup.querySelector('.popup-close').addEventListener('click', e => {
         e.stopPropagation();
         popup.classList.remove('show');
         setTimeout(() => popup.remove(), 300);
@@ -5680,13 +5507,7 @@
       container.appendChild(popup);
       tocarSomNotificacao();
       requestAnimationFrame(() => popup.classList.add('show'));
-
-      setTimeout(() => {
-        if (popup.parentNode) {
-          popup.classList.remove('show');
-          setTimeout(() => popup.remove(), 350);
-        }
-      }, 9000);
+      setTimeout(() => { if (popup.parentNode) { popup.classList.remove('show'); setTimeout(() => popup.remove(), 350); } }, 9000);
     }
 
     function chatInit(nome, cargo) {
@@ -5695,18 +5516,10 @@
       CHAT.naoLidasAnteriores = {};
       CHAT.primeiroCarregamento = true;
       document.getElementById('chatFloatBtn').classList.remove('hidden');
-
-      atualizarChatRapido();
-      if (CHAT.poll) clearInterval(CHAT.poll);
-      if (CHAT.pollTyping) clearInterval(CHAT.pollTyping);
-
-      CHAT.poll = setInterval(() => { if (CHAT.usuario) atualizarChatRapido(); }, 6000);
-      CHAT.pollTyping = setInterval(() => { if (CHAT.aberto && CHAT.contatoAtual) verificarDigitandoChat(); }, 3000);
+      carregarContatosChat();
     }
 
     function chatLogout() {
-      if (CHAT.poll) clearInterval(CHAT.poll);
-      if (CHAT.pollTyping) clearInterval(CHAT.pollTyping);
       CHAT.usuario = null; CHAT.aberto = false; CHAT.contatoAtual = null;
       CHAT.naoLidasAnteriores = {}; CHAT.primeiroCarregamento = true;
       document.getElementById('chatFloatBtn').classList.add('hidden');
@@ -5718,10 +5531,7 @@
     function chatToggle() {
       CHAT.aberto = !CHAT.aberto;
       document.getElementById('chatPanel').classList.toggle('open', CHAT.aberto);
-      if (CHAT.aberto) {
-        atualizarChatRapido();
-        if (CHAT.contatoAtual) verificarDigitandoChat();
-      }
+      if (CHAT.aberto && typeof executarSyncRapido === 'function') executarSyncRapido();
     }
 
     function chatVoltarListaMobile() {
@@ -5731,55 +5541,27 @@
     function notificarDigitandoChat() {
       if (!CHAT.contatoAtual || !currentUser.nome) return;
       const agora = Date.now();
-      if (agora - CHAT.ultimoSinalTyping < 2500) return;
+      if (agora - CHAT.ultimoSinalTyping < 3000) return;
       CHAT.ultimoSinalTyping = agora;
       enviarParaGAS('setChatDigitando', { deNome: currentUser.nome, paraNome: CHAT.contatoAtual.nome }).catch(() => {});
-    }
-
-    async function verificarDigitandoChat() {
-      if (!CHAT.aberto || !CHAT.contatoAtual) return;
-      const box = document.getElementById('chatDigitandoBox');
-      const nomeEl = document.getElementById('chatDigitandoNome');
-      if (!box) return;
-      const res = await enviarParaGAS('getChatDigitando', { deNome: CHAT.contatoAtual.nome, paraNome: currentUser.nome });
-      if (res && res.digitando) {
-        if (nomeEl) nomeEl.textContent = `${CHAT.contatoAtual.nome.split(' ')[0]} está digitando`;
-        box.classList.remove('hidden');
-      } else {
-        box.classList.add('hidden');
-      }
-    }
-
-    async function atualizarChatRapido() {
-      if (!CHAT.usuario) return;
-      await carregarAbaEspecifica(SHEET_CONFIG.abas.chat, 'chat');
-      carregarContatosChat();
-      if (CHAT.aberto && CHAT.contatoAtual) renderMensagensChatLocal();
     }
 
     function verificarNovasMensagensPopup(contatosNovos) {
       contatosNovos.forEach(c => {
         const key = normalizarNome(c.nome);
-        const qtdAtual = Number(c.naoLidas) || 0;
-        const qtdAnt = Number(CHAT.naoLidasAnteriores[key]) || 0;
+        const qtdAtual = Number(c.naoLidas) || 0, qtdAnt = Number(CHAT.naoLidasAnteriores[key]) || 0;
         const abertaComEle = CHAT.aberto && CHAT.contatoAtual && normalizarNome(CHAT.contatoAtual.nome) === key;
 
         if (!abertaComEle && qtdAtual > 0 && (CHAT.primeiroCarregamento || qtdAtual > qtdAnt)) {
           const resumo = c.ultimaMsgNaoLida
             ? `“${String(c.ultimaMsgNaoLida).substring(0, 90)}${String(c.ultimaMsgNaoLida).length > 90 ? '...' : ''}”`
             : (qtdAtual === 1 ? 'Enviou 1 nova mensagem.' : `Enviou ${qtdAtual} novas mensagens.`);
-
           mostrarPopupNotificacao({
             popupDomId: 'popup_chat_' + key.replace(/\s+/g, '_'),
-            tipo: 'mensagem',
-            iconeCustom: '📩',
+            tipo: 'mensagem', iconeCustom: '📩',
             tituloHtml: `🔔 Nova mensagem de ${escapeHtml(c.nome)} <span class="bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase">${escapeHtml(c.cargo)}</span>`,
-            descricao: resumo,
-            data: `💬 ${qtdAtual} não lida(s) • Clique para responder`
-          }, () => {
-            if (!CHAT.aberto) chatToggle();
-            chatAbrirContato(c.nome, c.cargo);
-          });
+            descricao: resumo, data: `💬 ${qtdAtual} não lida(s) • Clique para responder`
+          }, () => { if (!CHAT.aberto) chatToggle(); chatAbrirContato(c.nome, c.cargo); });
         }
         CHAT.naoLidasAnteriores[key] = qtdAtual;
       });
@@ -5795,25 +5577,16 @@
         const de = normalizarNome(r.DeNome || r.DeUsuario || '');
         const para = normalizarNome(r.ParaNome || r.ParaUsuario || '');
         const lida = ['SIM', 'TRUE', '1'].includes(texto(r.Lida).toUpperCase());
-
         if (de === CHAT.usuario && para) ordemRecenteMap[para] = idx + 1;
         if (para === CHAT.usuario && de && de !== CHAT.usuario) {
           ordemRecenteMap[de] = idx + 1;
-          if (!lida) {
-            unreadMap[de] = (unreadMap[de] || 0) + 1;
-            ultimaMsgMap[de] = texto(r.Mensagem || '');
-          }
+          if (!lida) { unreadMap[de] = (unreadMap[de] || 0) + 1; ultimaMsgMap[de] = texto(r.Mensagem || ''); }
         }
       });
 
       const finais = getListaEquipe().map(u => {
         const k = normalizarNome(u.nome);
-        return {
-          ...u,
-          naoLidas: unreadMap[k] || 0,
-          ultimaMsgNaoLida: ultimaMsgMap[k] || '',
-          ordemRecente: ordemRecenteMap[k] || 0
-        };
+        return { ...u, naoLidas: unreadMap[k] || 0, ultimaMsgNaoLida: ultimaMsgMap[k] || '', ordemRecente: ordemRecenteMap[k] || 0 };
       });
 
       verificarNovasMensagensPopup(finais);
@@ -5825,7 +5598,6 @@
         if (total > 0) { b.textContent = total > 99 ? '99+' : total; b.classList.remove('hidden'); }
         else b.classList.add('hidden');
       }
-
       renderContatosChat();
       renderNotificacoesPainel();
     }
@@ -5834,25 +5606,15 @@
       const q = (document.getElementById('chatBuscaContato')?.value || '').toLowerCase();
       const lista = CHAT.contatos
         .filter(c => c.nome.toLowerCase().includes(q) || c.cargo.toLowerCase().includes(q))
-        .sort((a, b) =>
-          (b.naoLidas - a.naoLidas) ||
-          (b.ordemRecente - a.ordemRecente) ||
-          a.nome.localeCompare(b.nome, 'pt-BR')
-        );
+        .sort((a, b) => (b.naoLidas - a.naoLidas) || (b.ordemRecente - a.ordemRecente) || a.nome.localeCompare(b.nome, 'pt-BR'));
 
       document.getElementById('chatContatosLista').innerHTML = lista.map(c => {
-        const ativo = CHAT.contatoAtual?.nome === c.nome;
-        const tem = c.naoLidas > 0;
+        const ativo = CHAT.contatoAtual?.nome === c.nome, tem = c.naoLidas > 0;
         return `<div onclick="chatAbrirContato('${c.nome.replace(/'/g,"\\'")}','${escapeHtml(c.cargo)}')"
                      class="flex items-center gap-2 p-2 rounded-lg cursor-pointer hover:bg-slate-200 transition ${ativo ? 'bg-indigo-100' : ''} ${tem ? 'chat-contato-nao-lida' : ''}">
-          <div class="w-8 h-8 rounded-full ${tem ? 'bg-rose-600' : 'bg-indigo-600'} text-white text-xs font-bold flex items-center justify-center flex-shrink-0">
-            ${tem ? '📩' : escapeHtml(c.nome[0])}
-          </div>
+          <div class="w-8 h-8 rounded-full ${tem ? 'bg-rose-600' : 'bg-indigo-600'} text-white text-xs font-bold flex items-center justify-center flex-shrink-0">${tem ? '📩' : escapeHtml(c.nome[0])}</div>
           <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-1 font-semibold text-xs ${tem ? 'text-rose-700 font-bold' : 'text-slate-800'}">
-              <span class="truncate">${escapeHtml(c.nome)}</span>
-              ${tem ? '<span class="pulse-unread text-xs">🔔</span>' : ''}
-            </div>
+            <div class="flex items-center gap-1 font-semibold text-xs ${tem ? 'text-rose-700 font-bold' : 'text-slate-800'}"><span class="truncate">${escapeHtml(c.nome)}</span>${tem ? '<span class="pulse-unread text-xs">🔔</span>' : ''}</div>
             <div class="text-[10px] text-slate-500 uppercase truncate">${escapeHtml(c.cargo)}</div>
           </div>
           ${tem ? `<span class="bg-rose-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">${c.naoLidas}</span>` : ''}
@@ -5866,9 +5628,7 @@
       CHAT.naoLidasAnteriores[k] = 0;
 
       (dadosPlanilha.chat || []).forEach(r => {
-        if (normalizarNome(r.DeNome || r.DeUsuario || '') === k && normalizarNome(r.ParaNome || r.ParaUsuario || '') === CHAT.usuario) {
-          r.Lida = 'SIM';
-        }
+        if (normalizarNome(r.DeNome || r.DeUsuario || '') === k && normalizarNome(r.ParaNome || r.ParaUsuario || '') === CHAT.usuario) r.Lida = 'SIM';
       });
 
       document.getElementById('chatPanel')?.classList.add('mobile-in-chat');
@@ -5880,13 +5640,11 @@
       document.getElementById('chatComAvatar').textContent = nome[0];
 
       carregarContatosChat();
-      renderMensagensChatLocal();
-      verificarDigitandoChat();
-
+      renderMensagensChatLocal(true);
       enviarParaGAS('marcarMensagensChatLidas', { deNome: nome, paraNome: currentUser.nome }).catch(() => {});
     }
 
-    function renderMensagensChatLocal() {
+    function renderMensagensChatLocal(forcarScroll = false) {
       if (!CHAT.contatoAtual) return;
       const eu = CHAT.usuario, ele = normalizarNome(CHAT.contatoAtual.nome);
       const msgs = (dadosPlanilha.chat || []).filter(r => {
@@ -5894,6 +5652,8 @@
         return (de === eu && para === ele) || (de === ele && para === eu);
       });
       const box = document.getElementById('chatMensagens');
+      const pertoDoFundo = (box.scrollHeight - box.scrollTop - box.clientHeight) < 80;
+
       box.innerHTML = msgs.length ? msgs.map(m => {
         const minha = normalizarNome(m.DeNome || m.DeUsuario || '') === eu;
         const lida = ['SIM', 'TRUE', '1'].includes(texto(m.Lida).toUpperCase());
@@ -5902,7 +5662,8 @@
           <span class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(m.Data || '')}${minha && lida ? ' ✓✓' : ''}</span>
         </div>`;
       }).join('') : '<p class="text-center text-xs text-slate-400 my-auto">Inicie a conversa! 👋</p>';
-      box.scrollTop = box.scrollHeight;
+
+      if (forcarScroll || pertoDoFundo) box.scrollTop = box.scrollHeight;
     }
 
     async function enviarMensagemChatSubmit(e) {
@@ -5917,21 +5678,18 @@
         Mensagem: txt, Data: getDataAtualFormatada(), Lida: 'NAO'
       };
       dadosPlanilha.chat.push(reg);
-      renderMensagensChatLocal();
+      renderMensagensChatLocal(true);
       carregarContatosChat();
       await enviarParaGAS('enviarMensagemChat', reg);
       CHAT.enviando = false;
     }
 
     function toggleNotifPanel() { document.getElementById('notifPanel').classList.toggle('hidden'); renderNotificacoesPainel(); }
-    function limparNotificacoesPainel() {
-      carregarDadosPlanilha();
-      if (typeof atualizarAgendaDoServidor === 'function') atualizarAgendaDoServidor(false);
-    }
+    function limparNotificacoesPainel() { carregarDadosPlanilha(true); }
 
     function renderNotificacoesPainel() {
       const totalChat = CHAT.contatos.reduce((s, c) => s + (c.naoLidas || 0), 0);
-      const totalRelCoord = currentUser.cargo === 'coordenacao' ? relatoriosNaoVisualizados.size : 0;
+      const totalRelCoord = (currentUser.cargo === 'coordenacao' || currentUser.cargo === 'admin') ? relatoriosNaoVisualizados.size : 0;
       const totalRelProf = typeof contarSolicitacoesPendentesProfessor === 'function' ? contarSolicitacoesPendentesProfessor() : 0;
       const totalAgenda = typeof AGENDA_STATE !== 'undefined' ? (AGENDA_STATE.novosCount || 0) : 0;
       const totalArquivos = typeof arquivosNaoVistosCount !== 'undefined' ? (arquivosNaoVistosCount || 0) : 0;
@@ -5947,60 +5705,42 @@
       if (!list) return;
       let html = '';
 
-      // 1. Agenda Escolar
       if (totalAgenda > 0) {
         (AGENDA_STATE.novosEventos || []).slice(-5).reverse().forEach(ev => {
-          html += `<div onclick="document.getElementById('notifPanel').classList.add('hidden');marcarTodosEventosAgendaComoVistos();navegar('agenda');setTimeout(()=>abrirDetalhesEventoAgenda('${ev.id}'),150)"
-                        class="p-3 text-xs bg-emerald-50 hover:bg-emerald-100 border-b cursor-pointer transition">
+          html += `<div onclick="document.getElementById('notifPanel').classList.add('hidden');marcarTodosEventosAgendaComoVistos();navegar('agenda');setTimeout(()=>abrirDetalhesEventoAgenda('${ev.id}'),150)" class="p-3 text-xs bg-emerald-50 hover:bg-emerald-100 border-b cursor-pointer transition">
             <b>📅 ${ev._atualizado ? 'Agenda atualizada' : 'Novo evento na Agenda'}</b>
             <div class="text-slate-700 font-semibold truncate">${escapeHtml(ev.titulo)}</div>
-            <div class="text-slate-500 text-[11px]">${formatarDataISOParaBR(ev.data)}${ev.horaInicio ? ' às ' + ev.horaInicio : ''} • Por ${escapeHtml(ev.criadoPor || 'Gestão')}</div>
-          </div>`;
+            <div class="text-slate-500 text-[11px]">${formatarDataISOParaBR(ev.data)}${ev.horaInicio ? ' às ' + ev.horaInicio : ''} • Por ${escapeHtml(ev.criadoPor || 'Gestão')}</div></div>`;
         });
       }
-
-      // 2. Envio de Arquivos
       if (totalArquivos > 0) {
         (arquivosNovosLista || []).slice(-5).reverse().forEach(a => {
-          html += `<div onclick="document.getElementById('notifPanel').classList.add('hidden');marcarTodosArquivosComoVistos();navegar('arquivos')"
-                        class="p-3 text-xs bg-blue-50 hover:bg-blue-100 border-b cursor-pointer transition">
+          html += `<div onclick="document.getElementById('notifPanel').classList.add('hidden');marcarTodosArquivosComoVistos();navegar('arquivos')" class="p-3 text-xs bg-blue-50 hover:bg-blue-100 border-b cursor-pointer transition">
             <b>📎 Novo arquivo de ${escapeHtml(a.remetente)}</b>
             <div class="text-slate-700 truncate">${escapeHtml(a.nome)}</div>
-            <div class="text-slate-500 text-[11px]">${escapeHtml(a.data || '')} • Clique para abrir</div>
-          </div>`;
+            <div class="text-slate-500 text-[11px]">${escapeHtml(a.data || '')} • Clique para abrir</div></div>`;
         });
       }
-
-      // 3. Relatórios (Coordenação e Professor)
       if (totalRelCoord > 0) {
-        html += `<div onclick="navegar('coordenacao','receber');document.getElementById('notifPanel').classList.add('hidden')"
-                      class="p-3 text-xs bg-amber-50 hover:bg-amber-100 border-b cursor-pointer transition">
-          <b>📋 ${totalRelCoord} novo(s) relatório(s) recebido(s)</b>
-          <div class="text-slate-600">Clique para visualizar na Coordenação</div>
-        </div>`;
+        html += `<div onclick="navegar('coordenacao','receber');document.getElementById('notifPanel').classList.add('hidden')" class="p-3 text-xs bg-amber-50 hover:bg-amber-100 border-b cursor-pointer transition">
+          <b>📋 ${totalRelCoord} novo(s) relatório(s) recebido(s)</b><div class="text-slate-600">Clique para visualizar na Coordenação</div></div>`;
       }
       if (totalRelProf > 0) {
-        html += `<div onclick="navegar('professor','relatorios');document.getElementById('notifPanel').classList.add('hidden')"
-                      class="p-3 text-xs bg-amber-50 hover:bg-amber-100 border-b cursor-pointer transition">
-          <b>📝 ${totalRelProf} relatório(s) pendente(s)</b>
-          <div class="text-slate-600">Solicitação da Coordenação • Clique para preencher</div>
-        </div>`;
+        html += `<div onclick="navegar('professor','relatorios');document.getElementById('notifPanel').classList.add('hidden')" class="p-3 text-xs bg-amber-50 hover:bg-amber-100 border-b cursor-pointer transition">
+          <b>📝 ${totalRelProf} relatório(s) pendente(s)</b><div class="text-slate-600">Solicitação da Coordenação • Clique para preencher</div></div>`;
       }
-
-      // 4. Chat Interno
       CHAT.contatos.filter(c => c.naoLidas > 0).forEach(c => {
-        html += `<div onclick="document.getElementById('notifPanel').classList.add('hidden');if(!CHAT.aberto)chatToggle();chatAbrirContato('${c.nome.replace(/'/g,"\\'")}','${escapeHtml(c.cargo)}')"
-                      class="p-3 text-xs bg-indigo-50 hover:bg-indigo-100 border-b cursor-pointer transition">
-          <b>📩 ${escapeHtml(c.nome)}</b>
-          <div class="text-slate-600">${c.naoLidas} nova(s) mensagem(ns)</div>
-        </div>`;
+        html += `<div onclick="document.getElementById('notifPanel').classList.add('hidden');if(!CHAT.aberto)chatToggle();chatAbrirContato('${c.nome.replace(/'/g,"\\'")}','${escapeHtml(c.cargo)}')" class="p-3 text-xs bg-indigo-50 hover:bg-indigo-100 border-b cursor-pointer transition">
+          <b>📩 ${escapeHtml(c.nome)}</b><div class="text-slate-600">${c.naoLidas} nova(s) mensagem(ns)</div></div>`;
       });
 
       list.innerHTML = html || '<div class="p-6 text-center text-xs text-slate-400">Nenhuma notificação pendente.</div>';
     }
     
-// ==================== [BLOCO 30] DROPDOWN TURMAS, MODAIS, BOOT INICIAL & POLLING ====================
+// ==================== [BLOCO 30] DROPDOWN TURMAS, MODAIS, BOOT INICIAL & SYNC RÁPIDO ====================
     let _bloqueioLoopTurma = false;
+    let _syncTimer = null;
+    let _ultimaAssinaturaChat = '';
 
     function renderMinhasTurmas() {
       const areaProf = document.getElementById('professorArea');
@@ -6022,23 +5762,17 @@
         return;
       }
 
-      if (!turmaSelecionada || !turmas.includes(turmaSelecionada)) {
-        turmaSelecionada = turmas[0];
-      }
+      if (!turmaSelecionada || !turmas.includes(turmaSelecionada)) turmaSelecionada = turmas[0];
 
-      const assinaturaTurmas = turmas.join('|');
-      const usuarioAtual = currentUser.nome || '';
-
+      const assinaturaTurmas = turmas.join('|'), usuarioAtual = currentUser.nome || '';
       const opcoes = turmas.map(t => {
         const alunosTurma = Array.isArray(db?.turmas?.[normalizarTurma(t)]) ? db.turmas[normalizarTurma(t)].length : 0;
-        const selected = t === turmaSelecionada ? 'selected' : '';
-        return `<option value="${escapeHtml(t)}" ${selected}>${escapeHtml(t)}${alunosTurma ? ` (${alunosTurma} alunos)` : ''}</option>`;
+        return `<option value="${escapeHtml(t)}" ${t === turmaSelecionada ? 'selected' : ''}>${escapeHtml(labelTurma(t))}${alunosTurma ? ` (${alunosTurma} alunos)` : ''}</option>`;
       }).join('');
 
       let selectEl = document.getElementById('selectMinhaTurma');
       if (selectEl) {
-        const mudou = selectEl.dataset.turmas !== assinaturaTurmas || selectEl.dataset.usuario !== usuarioAtual;
-        if (mudou) {
+        if (selectEl.dataset.turmas !== assinaturaTurmas || selectEl.dataset.usuario !== usuarioAtual) {
           selectEl.innerHTML = opcoes;
           selectEl.dataset.turmas = assinaturaTurmas;
           selectEl.dataset.usuario = usuarioAtual;
@@ -6046,12 +5780,8 @@
         selectEl.value = turmaSelecionada;
         if (!_bloqueioLoopTurma) {
           _bloqueioLoopTurma = true;
-          try {
-            if (typeof selecionarTurma === 'function') selecionarTurma(turmaSelecionada);
-            toggleSection(activeSection || 'presencas', null);
-          } finally {
-            _bloqueioLoopTurma = false;
-          }
+          try { selecionarTurma(turmaSelecionada); toggleSection(activeSection || 'presencas', null); }
+          finally { _bloqueioLoopTurma = false; }
         }
         return;
       }
@@ -6064,54 +5794,16 @@
       selectEl.innerHTML = opcoes;
       selectEl.onchange = () => aoTrocarTurmaDropdown(selectEl.value);
 
-      let inserido = false;
-      const candidatos = Array.from(areaProf.querySelectorAll('p, div, span, h2, h3, h4, label'));
-      const alvoTexto = candidatos.reverse().find(el => {
-        const txt = (el.textContent || '').trim();
-        return /turma selecionada\s*:/i.test(txt) && txt.length < 80;
-      });
-
-      if (alvoTexto) {
-        const spanHifen = alvoTexto.querySelector('span, strong, b');
-        if (spanHifen && !/turma selecionada/i.test(spanHifen.textContent || '')) {
-          spanHifen.classList.add('hidden');
-          spanHifen.insertAdjacentElement('afterend', selectEl);
-        } else {
-          Array.from(alvoTexto.childNodes).forEach(node => {
-            if (node.nodeType === Node.TEXT_NODE) {
-              node.textContent = node.textContent.replace(/(turma selecionada\s*:)\s*-+/i, '$1 ');
-            }
-          });
-          alvoTexto.appendChild(selectEl);
-        }
-        inserido = true;
+      const lblTurma = document.getElementById('turmaSelecionadaNome');
+      if (lblTurma) {
+        lblTurma.classList.add('hidden');
+        lblTurma.insertAdjacentElement('afterend', selectEl);
       }
 
-      const containerBotoes = document.getElementById('minhasTurmas')
-        || document.getElementById('minhasTurmasLista')
-        || document.getElementById('listaTurmasProfessor')
-        || document.getElementById('turmasGrid')
-        || areaProf.querySelector('.turmas-grid');
-
-      if (containerBotoes) {
-        if (inserido) {
-          containerBotoes.classList.add('hidden');
-        } else {
-          containerBotoes.className = 'w-full flex flex-wrap items-center gap-2';
-          containerBotoes.innerHTML = '<label for="selectMinhaTurma" class="text-xs font-semibold text-slate-600">Turma selecionada:</label>';
-          containerBotoes.appendChild(selectEl);
-          inserido = true;
-        }
-      }
-
-      if (inserido && !_bloqueioLoopTurma) {
+      if (!_bloqueioLoopTurma) {
         _bloqueioLoopTurma = true;
-        try {
-          if (typeof selecionarTurma === 'function') selecionarTurma(turmaSelecionada);
-          toggleSection(activeSection || 'presencas', null);
-        } finally {
-          _bloqueioLoopTurma = false;
-        }
+        try { selecionarTurma(turmaSelecionada); toggleSection(activeSection || 'presencas', null); }
+        finally { _bloqueioLoopTurma = false; }
       }
     }
 
@@ -6120,13 +5812,9 @@
       _bloqueioLoopTurma = true;
       try {
         turmaSelecionada = turma;
-        if (typeof selecionarTurma === 'function') {
-          selecionarTurma(turma);
-        }
+        selecionarTurma(turma);
         toggleSection(activeSection || 'presencas', null);
-      } finally {
-        _bloqueioLoopTurma = false;
-      }
+      } finally { _bloqueioLoopTurma = false; }
     }
 
     function fecharModal(id) { document.getElementById(id)?.classList.remove('active'); }
@@ -6135,16 +5823,96 @@
       if (e.target.classList.contains('modal-overlay')) e.target.classList.remove('active');
     });
 
+    async function executarSyncRapido() {
+      if (!currentUser.cargo || document.hidden) return;
+      try {
+        const res = await enviarParaGAS('syncRapido', {
+          usuarioNome: currentUser.nome,
+          chatCom: (CHAT.aberto && CHAT.contatoAtual) ? CHAT.contatoAtual.nome : ''
+        });
+        if (!res || !res.success) return;
+
+        if (Array.isArray(res.chat)) {
+          const assinatura = `${res.chat.length}_${res.chat[res.chat.length - 1]?.ID_Mensagem || ''}`;
+          if (assinatura !== _ultimaAssinaturaChat) {
+            _ultimaAssinaturaChat = assinatura;
+            dadosPlanilha.chat = res.chat;
+            carregarContatosChat();
+            if (CHAT.aberto && CHAT.contatoAtual) renderMensagensChatLocal(false);
+          }
+        }
+
+        const boxDig = document.getElementById('chatDigitandoBox');
+        if (boxDig && CHAT.aberto && CHAT.contatoAtual) {
+          if (res.digitando) {
+            const nomeEl = document.getElementById('chatDigitandoNome');
+            if (nomeEl) nomeEl.textContent = `${CHAT.contatoAtual.nome.split(' ')[0]} está digitando`;
+            boxDig.classList.remove('hidden');
+          } else {
+            boxDig.classList.add('hidden');
+          }
+        }
+
+        if (Array.isArray(res.arquivosEquipe)) {
+          dadosPlanilha.arquivosEquipe = res.arquivosEquipe;
+          db.arquivosEquipe = res.arquivosEquipe.map(a => ({
+            id: texto(a.ID || a.id), remetente: texto(a.Remetente || a.De || '').toUpperCase(),
+            remetenteCargo: texto(a.RemetenteCargo || a.Cargo || ''),
+            destinatario: texto(a.Destinatario || a.Para || '').toUpperCase(),
+            nome: texto(a.Nome_Arquivo || a.Nome || ''), url: texto(a.URL || a.Link || ''),
+            mensagem: texto(a.Mensagem || ''), data: formatarDataParaExibicao(a.Data || '')
+          })).filter(a => a.nome);
+          carregarArquivosEquipe();
+        }
+
+        if (Array.isArray(res.agenda) && typeof aplicarEventosAgendaRecebidos === 'function') {
+          aplicarEventosAgendaRecebidos(res.agenda);
+        }
+
+        if (Array.isArray(res.relatoriosGerados) && (currentUser.cargo === 'coordenacao' || currentUser.cargo === 'admin')) {
+          dadosPlanilha.relatoriosGerados = res.relatoriosGerados;
+          atualizarBancoDados();
+          carregarRelatoriosVisualizados();
+          atualizarNotificacoes();
+        }
+      } catch (e) {
+        console.warn('Sync rápido falhou:', e.message);
+      }
+    }
+
+    function agendarProximoSync() {
+      if (_syncTimer) clearTimeout(_syncTimer);
+      _syncTimer = setTimeout(async () => {
+        await executarSyncRapido();
+        agendarProximoSync();
+      }, 12000);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && currentUser.cargo) executarSyncRapido();
+    });
+
     document.addEventListener('DOMContentLoaded', async () => {
       const metaVersao = document.querySelector('meta[name="app-version"]');
       const versaoEl = document.getElementById('appVersionText');
-      if (versaoEl) versaoEl.textContent = metaVersao ? metaVersao.content : 'v1.0';
+      if (versaoEl) versaoEl.textContent = metaVersao ? metaVersao.content : 'v4.0';
 
-      const hoje = new Date().toISOString().split('T')[0];
+      const hoje = getHojeISO();
       ['dataPresenca', 'dataObservacao', 'dataConteudo'].forEach(id => {
         const el = document.getElementById(id);
         if (el) { el.value = hoje; el.max = hoje; }
       });
+
+      const dz = document.getElementById('arquivoDropZone');
+      if (dz) {
+        dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('border-indigo-500', 'bg-indigo-50'); });
+        dz.addEventListener('dragleave', () => dz.classList.remove('border-indigo-500', 'bg-indigo-50'));
+        dz.addEventListener('drop', e => {
+          e.preventDefault();
+          dz.classList.remove('border-indigo-500', 'bg-indigo-50');
+          if (e.dataTransfer?.files?.length) selecionarArquivoEquipe({ target: { files: e.dataTransfer.files } });
+        });
+      }
 
       carregarRelatoriosVisualizados();
       await carregarDadosPlanilha();
@@ -6152,43 +5920,14 @@
       const sessao = lerSessao();
       if (sessao) {
         const ok = aplicarLoginUsuario(sessao.cargo, sessao.nome, sessao.ultimaSecao || '', sessao.ultimaSub || '', true, {
-          usuario: sessao.usuario || ''
+          usuario: sessao.usuario || '',
+          token: sessao.token || ''
         });
         if (!ok) localStorage.removeItem(SESSION_KEY_EMEF);
       }
+
+      agendarProximoSync();
     });
-
-    // Polling de novos arquivos (15s)
-    setInterval(async () => {
-      if (!currentUser.cargo) return;
-      await carregarAbaEspecifica(SHEET_CONFIG.abas.arquivosEquipe, 'arquivosEquipe');
-      db.arquivosEquipe = (dadosPlanilha.arquivosEquipe || []).map(a => ({
-        id: texto(a.ID || a.id),
-        remetente: texto(a.Remetente || a.De || '').toUpperCase(),
-        remetenteCargo: texto(a.RemetenteCargo || a.Cargo || ''),
-        destinatario: texto(a.Destinatario || a.Para || '').toUpperCase(),
-        nome: texto(a.Nome_Arquivo || a.Nome || ''),
-        url: texto(a.URL || a.Link || ''),
-        mensagem: texto(a.Mensagem || ''),
-        data: formatarDataParaExibicao(a.Data || '')
-      })).filter(a => a.nome);
-      carregarArquivosEquipe();
-    }, 15000);
-
-    // Polling da Agenda Compartilhada (20s)
-    setInterval(async () => {
-      if (!currentUser.cargo) return;
-      await atualizarAgendaDoServidor(false);
-    }, 20000);
-
-    // Polling de relatórios para a Coordenação (30s)
-    setInterval(async () => {
-      if (currentUser.cargo !== 'coordenacao' && currentUser.cargo !== 'admin') return;
-      await carregarAbaEspecifica(SHEET_CONFIG.abas.relatoriosGerados, 'relatoriosGerados');
-      atualizarBancoDados();
-      carregarRelatoriosVisualizados();
-      atualizarNotificacoes();
-    }, 30000);
   </script>
 </body>
 </html>
