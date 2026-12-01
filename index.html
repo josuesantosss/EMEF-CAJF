@@ -2601,7 +2601,96 @@
       });
 
       const podeGerenciarUsuarios = ['admin', 'direcao', 'vice-direcao', 'secretaria', 'coordenacao'].includes(cargoNorm);
-      document
+      document.getElementById('btnGerenciarUsuariosSidebar')?.classList.toggle('hidden', !podeGerenciarUsuarios);
+
+      const secaoPadrao = cargoNorm === 'secretaria' ? 'secretaria'
+                        : cargoNorm.startsWith('professor') ? 'professor'
+                        : cargoNorm === 'coordenacao' ? 'coordenacao'
+                        : 'direcao';
+
+      const navAlvoId = secaoPreferida ? (subPreferida ? `nav-${secaoPreferida}-${subPreferida}` : `nav-${secaoPreferida}`) : '';
+      const btnPref = navAlvoId ? document.getElementById(navAlvoId) : null;
+      const podeUsarPref = btnPref && !btnPref.classList.contains('hidden');
+
+      const finalizarAberturaPainel = () => {
+        document.getElementById('loginContainer')?.classList.add('hidden');
+        document.getElementById('appShell')?.classList.remove('hidden');
+
+        navegar(podeUsarPref ? secaoPreferida : secaoPadrao, podeUsarPref ? subPreferida : null);
+
+        executarSeguro(() => chatInit(currentUser.nome, cargoNorm));
+        executarSeguro(() => carregarArquivosEquipe());
+        executarSeguro(() => { if (typeof atualizarAgendaDoServidor === 'function') atualizarAgendaDoServidor(false); });
+        executarSeguro(() => renderNotificacoesPainel());
+
+        if (!silencioso && metaUsuario?.trocarSenha) {
+          setTimeout(() => abrirModalAlterarSenha(true), 400);
+        }
+      };
+
+      if (!silencioso) {
+        exibirAnimacaoBoasVindas(currentUser.nome, titulo).then(finalizarAberturaPainel);
+      } else {
+        finalizarAberturaPainel();
+      }
+      return true;
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const usuario = document.getElementById('loginUsuario').value.trim();
+      const senha = document.getElementById('loginSenha').value;
+      const erroBox = document.getElementById('loginErroBox');
+      const btn = document.getElementById('btnLoginSubmit');
+
+      erroBox?.classList.add('hidden');
+      if (!usuario || !senha) return;
+
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Autenticando...';
+
+      try {
+        const res = await enviarParaGAS('autenticarUsuario', { usuario, senha });
+        if (!res || !res.success || !res.usuario) {
+          if (erroBox) {
+            erroBox.textContent = '❌ ' + (res?.error || 'Usuário ou senha inválidos.');
+            erroBox.classList.remove('hidden');
+          }
+          return;
+        }
+
+        const u = res.usuario;
+        const ok = aplicarLoginUsuario(u.cargo, u.nome, '', '', false, {
+          usuario: u.usuario,
+          trocarSenha: u.trocarSenha
+        });
+        if (ok) {
+          document.getElementById('loginSenha').value = '';
+        }
+      } catch (err) {
+        if (erroBox) {
+          erroBox.textContent = '❌ Erro de conexão ao autenticar: ' + err.message;
+          erroBox.classList.remove('hidden');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1"></i> Entrar no Sistema';
+      }
+    });
+
+    function logout() {
+      localStorage.removeItem(SESSION_KEY_EMEF);
+      chatLogout();
+      toggleSidebarMobile(false);
+      document.getElementById('welcomeSplashOverlay')?.classList.add('hidden');
+      document.getElementById('appShell')?.classList.add('hidden');
+      document.getElementById('loginContainer')?.classList.remove('hidden');
+      document.getElementById('loginForm')?.reset();
+      document.getElementById('loginErroBox')?.classList.add('hidden');
+      turmaSelecionada = null;
+      currentUser = { usuario: '', cargo: '', nome: '', turmas: [], professorData: null, disciplina: null };
+      mostrarToast('👋 Sessão encerrada.', 'info');
+    }
     
     // ==================== [BLOCO 22] SECRETARIA: DASHBOARD, ALUNOS, MATRÍCULAS & PROFESSORES ====================
     let secretariaDB = { alunos: [], matriculas: [], professores: [], frequencia: [], atividades: [] };
