@@ -4,12 +4,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="app-version" content="v5.0"> 
+  <meta name="app-version" content="v5.1"> 
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 
 <!-- ==================== [BLOCO 02] ESTILOS GERAIS, SIDEBAR, CHAT & RESPONSIVIDADE ==================== -->
   <style>
@@ -1508,82 +1509,98 @@
           </div>
         </div>
 
-      <!-- ==================== [BLOCO 12D] SEÇÃO 7: GERENCIADOR DE E-MAILS (GMAIL) ==================== -->
+<!-- ==================== [BLOCO 12D] SEÇÃO 7: GERENCIADOR DE E-MAILS (GMAIL INDIVIDUAL OAUTH) ==================== -->
         <section id="gmailArea" class="secao hidden p-6 space-y-5">
           <div class="flex flex-wrap justify-between items-center gap-3">
             <div>
-              <h2 class="text-2xl font-bold text-slate-800">📧 E-mails da Escola (Gmail)</h2>
-              <p id="gmailContaInfo" class="text-sm text-slate-500">Caixa de entrada institucional sincronizada</p>
+              <h2 class="text-2xl font-bold text-slate-800">📧 Meus E-mails (Gmail)</h2>
+              <p id="gmailContaInfo" class="text-sm text-slate-500">Conecte sua conta Google para acessar sua caixa de entrada</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button type="button" onclick="carregarCaixaEntradaGmail(true)" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3.5 py-2 rounded-lg text-xs font-semibold">
+              <button type="button" id="btnConectarGmail" onclick="conectarMeuGmail()" class="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-lg text-xs font-bold shadow-sm transition">
+                <i class="fa-brands fa-google mr-1"></i> Conectar meu Gmail
+              </button>
+              <button type="button" id="btnDesconectarGmail" onclick="desconectarMeuGmail()" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-2 rounded-lg text-xs font-semibold">
+                Sair do Gmail
+              </button>
+              <button type="button" id="btnAtualizarGmail" onclick="carregarCaixaEntradaGmail()" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-700 px-3.5 py-2 rounded-lg text-xs font-semibold">
                 🔄 Atualizar
               </button>
-              <button type="button" onclick="abrirModalNovoEmailGmail()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-sm transition">
+              <button type="button" id="btnNovoEmailGmail" onclick="abrirModalNovoEmailGmail()" class="hidden bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-sm transition">
                 <i class="fa-solid fa-pen-to-square mr-1"></i> Novo E-mail
               </button>
             </div>
           </div>
 
-          <!-- Barra de Busca e Filtro -->
-          <div class="bg-white p-3.5 rounded-xl border flex flex-wrap items-center gap-3">
-            <div class="flex-1 min-w-[220px] flex gap-2">
-              <input type="text" id="gmailBuscaInput" onkeydown="if(event.key==='Enter') carregarCaixaEntradaGmail(true)"
-                     placeholder="🔎 Buscar por remetente, assunto ou palavra-chave..."
-                     class="w-full border rounded-lg px-3 py-2 text-xs bg-white outline-none focus:border-indigo-500">
-              <button type="button" onclick="carregarCaixaEntradaGmail(true)" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">Buscar</button>
+          <!-- Tela de Boas-vindas antes de conectar -->
+          <div id="gmailDesconectadoBox" class="bg-white rounded-2xl border p-10 text-center space-y-4 max-w-xl mx-auto">
+            <div class="w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-3xl mx-auto">
+              <i class="fa-brands fa-google"></i>
             </div>
-            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
-              <input type="checkbox" id="gmailFiltroNaoLidos" onchange="carregarCaixaEntradaGmail(true)" class="accent-indigo-600 w-4 h-4">
-              Apenas não lidos
-            </label>
+            <div class="space-y-1">
+              <h3 class="font-bold text-slate-800 text-lg">Acesse sua própria caixa de entrada do Gmail</h3>
+              <p class="text-xs text-slate-500">Cada membro da gestão conecta a própria conta Google com segurança. Seus e-mails não ficam salvos na planilha.</p>
+            </div>
+            <button type="button" onclick="conectarMeuGmail()" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow transition">
+              <i class="fa-brands fa-google mr-1.5"></i> Entrar com minha conta Google
+            </button>
           </div>
 
-          <!-- Layout Split: Lista de E-mails + Leitor -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <!-- Lista da Caixa de Entrada -->
-            <div class="lg:col-span-5 bg-white rounded-xl border overflow-hidden">
-              <div class="px-4 py-2.5 bg-slate-50 border-b flex justify-between items-center text-xs font-bold text-slate-600">
-                <span>📥 Caixa de Entrada</span>
-                <span id="gmailContadorLista" class="text-slate-400 font-semibold">0 e-mail(s)</span>
+          <!-- Painel Principal (visível após conectar) -->
+          <div id="gmailConectadoWrap" class="hidden space-y-4">
+            <div class="bg-white p-3.5 rounded-xl border flex flex-wrap items-center gap-3">
+              <div class="flex-1 min-w-[220px] flex gap-2">
+                <input type="text" id="gmailBuscaInput" onkeydown="if(event.key==='Enter') carregarCaixaEntradaGmail()"
+                       placeholder="🔎 Buscar por remetente, assunto ou palavra-chave..."
+                       class="w-full border rounded-lg px-3 py-2 text-xs bg-white outline-none focus:border-indigo-500">
+                <button type="button" onclick="carregarCaixaEntradaGmail()" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">Buscar</button>
               </div>
-              <div id="gmailListaContainer" class="divide-y max-h-[65vh] overflow-y-auto">
-                <div class="p-8 text-center text-xs text-slate-400">Clique em <b>Atualizar</b> para carregar os e-mails.</div>
-              </div>
+              <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                <input type="checkbox" id="gmailFiltroNaoLidos" onchange="carregarCaixaEntradaGmail()" class="accent-indigo-600 w-4 h-4">
+                Apenas não lidos
+              </label>
             </div>
 
-            <!-- Painel de Leitura e Resposta -->
-            <div class="lg:col-span-7 bg-white rounded-xl border min-h-[420px] flex flex-col overflow-hidden">
-              <div id="gmailLeitorVazio" class="flex-1 flex flex-col items-center justify-center p-10 text-center text-slate-400">
-                <i class="fa-regular fa-envelope-open text-4xl mb-2 opacity-60"></i>
-                <p class="text-sm font-medium">Selecione um e-mail na lista ao lado para ler ou responder</p>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <div class="lg:col-span-5 bg-white rounded-xl border overflow-hidden">
+                <div class="px-4 py-2.5 bg-slate-50 border-b flex justify-between items-center text-xs font-bold text-slate-600">
+                  <span>📥 Caixa de Entrada</span>
+                  <span id="gmailContadorLista" class="text-slate-400 font-semibold">0 e-mail(s)</span>
+                </div>
+                <div id="gmailListaContainer" class="divide-y max-h-[65vh] overflow-y-auto"></div>
               </div>
 
-              <div id="gmailLeitorConteudo" class="hidden flex-1 flex flex-col">
-                <div class="px-5 py-3.5 bg-slate-50 border-b flex flex-wrap justify-between items-start gap-2">
-                  <div class="min-w-0">
-                    <h3 id="gmailLeitorAssunto" class="font-bold text-slate-800 text-base break-words">-</h3>
-                    <p id="gmailLeitorMeta" class="text-xs text-slate-500 mt-0.5">-</p>
-                  </div>
-                  <div class="flex gap-1.5 flex-shrink-0">
-                    <button type="button" onclick="executarAcaoGmailAtual('nao_lido')" title="Marcar como não lido" class="px-2.5 py-1.5 rounded-lg bg-white border hover:bg-slate-100 text-slate-700 text-xs font-semibold">📩 Não lido</button>
-                    <button type="button" onclick="executarAcaoGmailAtual('arquivar')" title="Arquivar" class="px-2.5 py-1.5 rounded-lg bg-white border hover:bg-amber-50 text-amber-700 text-xs font-semibold">📦 Arquivar</button>
-                    <button type="button" onclick="executarAcaoGmailAtual('lixeira')" title="Mover para lixeira" class="px-2.5 py-1.5 rounded-lg bg-white border hover:bg-rose-50 text-rose-700 text-xs font-semibold">🗑️</button>
-                  </div>
+              <div class="lg:col-span-7 bg-white rounded-xl border min-h-[420px] flex flex-col overflow-hidden">
+                <div id="gmailLeitorVazio" class="flex-1 flex flex-col items-center justify-center p-10 text-center text-slate-400">
+                  <i class="fa-regular fa-envelope-open text-4xl mb-2 opacity-60"></i>
+                  <p class="text-sm font-medium">Selecione um e-mail na lista ao lado para ler ou responder</p>
                 </div>
 
-                <div id="gmailLeitorMensagens" class="p-4 space-y-3 max-h-[42vh] overflow-y-auto bg-slate-50/50 text-xs"></div>
-
-                <!-- Resposta Rápida -->
-                <form id="formRespostaGmail" onsubmit="enviarRespostaGmailSubmit(event)" class="p-4 border-t bg-white space-y-2">
-                  <label class="text-xs font-bold text-slate-600 block">↩️ Responder nesta conversa</label>
-                  <textarea id="gmailRespostaTexto" rows="3" required placeholder="Digite sua resposta..." class="w-full border rounded-lg p-2.5 text-xs outline-none focus:border-indigo-500"></textarea>
-                  <div class="flex justify-end">
-                    <button type="submit" id="btnEnviarRespostaGmail" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold">
-                      📤 Enviar Resposta
-                    </button>
+                <div id="gmailLeitorConteudo" class="hidden flex-1 flex flex-col">
+                  <div class="px-5 py-3.5 bg-slate-50 border-b flex flex-wrap justify-between items-start gap-2">
+                    <div class="min-w-0">
+                      <h3 id="gmailLeitorAssunto" class="font-bold text-slate-800 text-base break-words">-</h3>
+                      <p id="gmailLeitorMeta" class="text-xs text-slate-500 mt-0.5">-</p>
+                    </div>
+                    <div class="flex gap-1.5 flex-shrink-0">
+                      <button type="button" onclick="executarAcaoGmailAtual('nao_lido')" class="px-2.5 py-1.5 rounded-lg bg-white border hover:bg-slate-100 text-slate-700 text-xs font-semibold">📩 Não lido</button>
+                      <button type="button" onclick="executarAcaoGmailAtual('arquivar')" class="px-2.5 py-1.5 rounded-lg bg-white border hover:bg-amber-50 text-amber-700 text-xs font-semibold">📦 Arquivar</button>
+                      <button type="button" onclick="executarAcaoGmailAtual('lixeira')" class="px-2.5 py-1.5 rounded-lg bg-white border hover:bg-rose-50 text-rose-700 text-xs font-semibold">🗑️</button>
+                    </div>
                   </div>
-                </form>
+
+                  <div id="gmailLeitorMensagens" class="p-4 space-y-3 max-h-[42vh] overflow-y-auto bg-slate-50/50 text-xs"></div>
+
+                  <form id="formRespostaGmail" onsubmit="enviarRespostaGmailSubmit(event)" class="p-4 border-t bg-white space-y-2">
+                    <label class="text-xs font-bold text-slate-600 block">↩️ Responder nesta conversa</label>
+                    <textarea id="gmailRespostaTexto" rows="3" required placeholder="Digite sua resposta..." class="w-full border rounded-lg p-2.5 text-xs outline-none focus:border-indigo-500"></textarea>
+                    <div class="flex justify-end">
+                      <button type="submit" id="btnEnviarRespostaGmail" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold">
+                        📤 Enviar Resposta
+                      </button>
+                    </div>
+                  </form>
+                </div>
               </div>
             </div>
           </div>
@@ -5613,67 +5630,224 @@ function gerarRelatorioCompletoSecretaria() {
       mostrarToast('🔄 BD sincronizado!', 'info');
     }
 
-    // ==================== [BLOCO 28E] GERENCIADOR DE E-MAILS (GMAIL + DOWNLOAD DE ANEXOS) ====================
+// ==================== [BLOCO 28E] GERENCIADOR DE E-MAILS (GMAIL API + OAUTH INDIVIDUAL) ====================
+    const GMAIL_OAUTH_CLIENT_ID = '1043057762626-c09tkislp8tn79g5qeitmdefpbqtmlrg.apps.googleusercontent.com';
+    const GMAIL_OAUTH_SCOPES = 'https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.send';
+
     const GMAIL_STATE = {
+      accessToken: '',
+      tokenClient: null,
+      emailConta: '',
       emails: [],
       threadAtual: null,
-      carregadoUmaVez: false
+      ultimaMensagemThread: null
     };
 
     function usuarioPodeUsarGmail() {
       return ['admin', 'direcao', 'vice-direcao', 'secretaria', 'coordenacao'].includes(currentUser.cargo);
     }
 
+    function atualizarUIConexaoGmail(conectado) {
+      document.getElementById('gmailDesconectadoBox')?.classList.toggle('hidden', conectado);
+      document.getElementById('gmailConectadoWrap')?.classList.toggle('hidden', !conectado);
+      document.getElementById('btnConectarGmail')?.classList.toggle('hidden', conectado);
+      document.getElementById('btnDesconectarGmail')?.classList.toggle('hidden', !conectado);
+      document.getElementById('btnAtualizarGmail')?.classList.toggle('hidden', !conectado);
+      document.getElementById('btnNovoEmailGmail')?.classList.toggle('hidden', !conectado);
+    }
+
     function abrirSecaoGmail() {
       if (!usuarioPodeUsarGmail()) return;
-      if (!GMAIL_STATE.carregadoUmaVez) carregarCaixaEntradaGmail(false);
+      atualizarUIConexaoGmail(Boolean(GMAIL_STATE.accessToken));
+      if (GMAIL_STATE.accessToken && !GMAIL_STATE.emails.length) {
+        carregarCaixaEntradaGmail();
+      }
+    }
+
+    function conectarMeuGmail() {
+      if (!window.google || !google.accounts || !google.accounts.oauth2) {
+        mostrarToast('⚠️ Biblioteca do Google ainda carregando. Tente novamente em 2 segundos.', 'warning');
+        return;
+      }
+
+      if (!GMAIL_STATE.tokenClient) {
+        GMAIL_STATE.tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: GMAIL_OAUTH_CLIENT_ID,
+          scope: GMAIL_OAUTH_SCOPES,
+          callback: async (resp) => {
+            if (resp.error) {
+              mostrarToast('❌ Login Google cancelado ou recusado.', 'error');
+              return;
+            }
+            GMAIL_STATE.accessToken = resp.access_token;
+            atualizarUIConexaoGmail(true);
+            await carregarPerfilGmail();
+            await carregarCaixaEntradaGmail();
+          }
+        });
+      }
+      GMAIL_STATE.tokenClient.requestAccessToken({ prompt: 'select_account' });
+    }
+
+    function desconectarMeuGmail() {
+      if (GMAIL_STATE.accessToken && window.google?.accounts?.oauth2) {
+        google.accounts.oauth2.revoke(GMAIL_STATE.accessToken, () => {});
+      }
+      GMAIL_STATE.accessToken = '';
+      GMAIL_STATE.emailConta = '';
+      GMAIL_STATE.emails = [];
+      GMAIL_STATE.threadAtual = null;
+      document.getElementById('gmailContaInfo').textContent = 'Conecte sua conta Google para acessar sua caixa de entrada';
+      atualizarBadgeGmail(0);
+      atualizarUIConexaoGmail(false);
+      mostrarToast('👋 Conta Gmail desconectada.', 'info');
+    }
+
+    async function gmailApiFetch(path, options = {}) {
+      if (!GMAIL_STATE.accessToken) throw new Error('Sessão do Gmail não conectada.');
+      const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/${path}`, {
+        ...options,
+        headers: {
+          Authorization: `Bearer ${GMAIL_STATE.accessToken}`,
+          'Content-Type': 'application/json',
+          ...(options.headers || {})
+        }
+      });
+      if (res.status === 401) {
+        desconectarMeuGmail();
+        throw new Error('Sessão do Gmail expirou. Clique em "Conectar meu Gmail" novamente.');
+      }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error?.message || `Erro HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+
+    async function carregarPerfilGmail() {
+      try {
+        const perfil = await gmailApiFetch('profile');
+        GMAIL_STATE.emailConta = perfil.emailAddress || '';
+        const infoEl = document.getElementById('gmailContaInfo');
+        if (infoEl) infoEl.textContent = `Conta conectada: ${GMAIL_STATE.emailConta}`;
+      } catch (e) {}
     }
 
     function atualizarBadgeGmail(qtd) {
       const b = document.getElementById('gmailNaoLidosBadge');
       if (!b) return;
-      if (qtd > 0) {
-        b.textContent = qtd > 99 ? '99+' : qtd;
-        b.classList.remove('hidden');
-      } else {
-        b.classList.add('hidden');
-      }
+      if (qtd > 0) { b.textContent = qtd > 99 ? '99+' : qtd; b.classList.remove('hidden'); }
+      else b.classList.add('hidden');
     }
 
-    async function carregarCaixaEntradaGmail(forcar = false) {
-      if (!usuarioPodeUsarGmail()) return;
-      const box = document.getElementById('gmailListaContainer');
-      if (box) box.innerHTML = '<div class="p-8 text-center text-xs text-slate-400">⏳ Carregando caixa de entrada do Gmail...</div>';
+    function getHeaderGmail(headers, nome) {
+      const h = (headers || []).find(x => String(x.name || '').toLowerCase() === nome.toLowerCase());
+      return h ? h.value : '';
+    }
 
-      const busca = (document.getElementById('gmailBuscaInput')?.value || '').trim();
-      const apenasNaoLidos = Boolean(document.getElementById('gmailFiltroNaoLidos')?.checked);
+    function decodificarBase64UrlUTF8(b64url) {
+      if (!b64url) return '';
+      try {
+        const b64 = b64url.replace(/-/g, '+').replace(/_/g, '/');
+        const bin = atob(b64);
+        const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+        return new TextDecoder('utf-8').decode(bytes);
+      } catch (e) { return ''; }
+    }
 
-      const res = await enviarParaGAS('gmailListarCaixaEntrada', { busca, apenasNaoLidos, limite: 25, forcar });
-      if (!res || !res.success) {
-        if (box) box.innerHTML = `<div class="p-6 text-center text-xs text-rose-600">❌ ${escapeHtml(res?.error || 'Erro ao carregar e-mails.')}</div>`;
-        return;
+    function codificarBase64UrlUTF8(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = '';
+      bytes.forEach(b => bin += String.fromCharCode(b));
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function extrairCorpoEAnexosGmail(payload) {
+      let textoPlano = '';
+      const anexos = [];
+
+      function percorrer(part) {
+        if (!part) return;
+        if (part.filename && part.body?.attachmentId) {
+          anexos.push({
+            attachmentId: part.body.attachmentId,
+            nome: part.filename,
+            tamanhoKB: Math.max(1, Math.round((part.body.size || 0) / 1024)),
+            mimeType: part.mimeType || 'application/octet-stream'
+          });
+        }
+        if (part.mimeType === 'text/plain' && part.body?.data && !textoPlano) {
+          textoPlano = decodificarBase64UrlUTF8(part.body.data);
+        }
+        if (Array.isArray(part.parts)) part.parts.forEach(percorrer);
       }
+      percorrer(payload);
 
-      GMAIL_STATE.carregadoUmaVez = true;
-      GMAIL_STATE.emails = res.emails || [];
+      if (!textoPlano && payload?.body?.data) {
+        textoPlano = decodificarBase64UrlUTF8(payload.body.data).replace(/<[^>]+>/g, ' ').trim();
+      }
+      return { textoPlano: textoPlano.trim(), anexos };
+    }
 
-      const infoEl = document.getElementById('gmailContaInfo');
-      if (infoEl && res.conta) infoEl.textContent = `Conta conectada: ${res.conta}`;
-      const contEl = document.getElementById('gmailContadorLista');
-      if (contEl) contEl.textContent = `${GMAIL_STATE.emails.length} e-mail(s)`;
-      atualizarBadgeGmail(res.totalNaoLidos || 0);
+    async function carregarCaixaEntradaGmail() {
+      if (!GMAIL_STATE.accessToken) return;
+      const box = document.getElementById('gmailListaContainer');
+      if (box) box.innerHTML = '<div class="p-8 text-center text-xs text-slate-400">⏳ Carregando seus e-mails...</div>';
 
-      renderizarListaGmail();
+      try {
+        const busca = (document.getElementById('gmailBuscaInput')?.value || '').trim();
+        const apenasNaoLidos = Boolean(document.getElementById('gmailFiltroNaoLidos')?.checked);
+        const qParts = ['in:inbox'];
+        if (apenasNaoLidos) qParts.push('is:unread');
+        if (busca) qParts.push(busca);
+
+        const lista = await gmailApiFetch(`threads?maxResults=20&q=${encodeURIComponent(qParts.join(' '))}`);
+        const threads = lista.threads || [];
+
+        const detalhes = await Promise.all(
+          threads.map(t => gmailApiFetch(`threads/${t.id}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date`))
+        );
+
+        let totalNaoLidos = 0;
+        GMAIL_STATE.emails = detalhes.map(th => {
+          const msgs = th.messages || [];
+          const ultima = msgs[msgs.length - 1] || {};
+          const hdrs = ultima.payload?.headers || [];
+          const naoLido = msgs.some(m => (m.labelIds || []).includes('UNREAD'));
+          if (naoLido) totalNaoLidos++;
+
+          const dataRaw = getHeaderGmail(hdrs, 'Date');
+          const dObj = dataRaw ? new Date(dataRaw) : null;
+          const dataFmt = (dObj && !isNaN(dObj.getTime()))
+            ? dObj.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
+            : '';
+
+          return {
+            threadId: th.id,
+            assunto: getHeaderGmail(hdrs, 'Subject') || '(Sem assunto)',
+            remetente: getHeaderGmail(hdrs, 'From') || '',
+            previa: ultima.snippet || '',
+            data: dataFmt,
+            naoLido,
+            qtdMensagens: msgs.length
+          };
+        });
+
+        document.getElementById('gmailContadorLista').textContent = `${GMAIL_STATE.emails.length} e-mail(s)`;
+        atualizarBadgeGmail(totalNaoLidos);
+        renderizarListaGmail();
+      } catch (err) {
+        if (box) box.innerHTML = `<div class="p-6 text-center text-xs text-rose-600">❌ ${escapeHtml(err.message)}</div>`;
+      }
     }
 
     function renderizarListaGmail() {
       const box = document.getElementById('gmailListaContainer');
       if (!box) return;
       if (!GMAIL_STATE.emails.length) {
-        box.innerHTML = '<div class="p-8 text-center text-xs text-slate-400">Nenhum e-mail encontrado na caixa de entrada.</div>';
+        box.innerHTML = '<div class="p-8 text-center text-xs text-slate-400">Nenhum e-mail encontrado.</div>';
         return;
       }
-
       box.innerHTML = GMAIL_STATE.emails.map(e => {
         const ativo = GMAIL_STATE.threadAtual === e.threadId;
         return `<div onclick="abrirThreadGmail('${escapeHtml(e.threadId)}')"
@@ -5685,7 +5859,7 @@ function gerarRelatorioCompletoSecretaria() {
             <span class="text-[10px] text-slate-400 flex-shrink-0">${escapeHtml(e.data)}</span>
           </div>
           <div class="text-xs mt-0.5 truncate ${e.naoLido ? 'font-bold text-slate-800' : 'text-slate-700'}">
-            ${escapeHtml(e.assunto)} ${e.qtdMensagens > 1 ? `<span class="text-[10px] text-slate-400">(${e.qtdMensagens})</span>` : ''} ${e.temAnexo ? '📎' : ''}
+            ${escapeHtml(e.assunto)} ${e.qtdMensagens > 1 ? `<span class="text-[10px] text-slate-400">(${e.qtdMensagens})</span>` : ''}
           </div>
           <div class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(e.previa)}</div>
         </div>`;
@@ -5701,87 +5875,88 @@ function gerarRelatorioCompletoSecretaria() {
       const msgsBox = document.getElementById('gmailLeitorMensagens');
       if (msgsBox) msgsBox.innerHTML = '<div class="p-6 text-center text-slate-400">⏳ Carregando conversa...</div>';
 
-      const res = await enviarParaGAS('gmailLerThread', { threadId });
-      if (!res || !res.success) {
-        if (msgsBox) msgsBox.innerHTML = `<div class="p-6 text-center text-rose-600">❌ ${escapeHtml(res?.error || 'Erro ao abrir conversa.')}</div>`;
-        return;
+      try {
+        const th = await gmailApiFetch(`threads/${threadId}?format=full`);
+        const msgs = th.messages || [];
+
+        const item = GMAIL_STATE.emails.find(x => x.threadId === threadId);
+        if (item && item.naoLido) {
+          gmailApiFetch(`threads/${threadId}/modify`, { method: 'POST', body: JSON.stringify({ removeLabelIds: ['UNREAD'] }) }).catch(() => {});
+          item.naoLido = false;
+          atualizarBadgeGmail(GMAIL_STATE.emails.filter(x => x.naoLido).length);
+          renderizarListaGmail();
+        }
+
+        const primeiraHdrs = msgs[0]?.payload?.headers || [];
+        const ultimaHdrs = msgs[msgs.length - 1]?.payload?.headers || [];
+        const assunto = getHeaderGmail(primeiraHdrs, 'Subject') || '(Sem assunto)';
+
+        GMAIL_STATE.ultimaMensagemThread = {
+          assunto,
+          de: getHeaderGmail(ultimaHdrs, 'From'),
+          messageIdHeader: getHeaderGmail(ultimaHdrs, 'Message-ID')
+        };
+
+        document.getElementById('gmailLeitorAssunto').textContent = assunto;
+        document.getElementById('gmailLeitorMeta').textContent = `${msgs.length} mensagem(ns) nesta conversa`;
+
+        msgsBox.innerHTML = msgs.map(m => {
+          const hdrs = m.payload?.headers || [];
+          const { textoPlano, anexos } = extrairCorpoEAnexosGmail(m.payload);
+          const dataObj = new Date(getHeaderGmail(hdrs, 'Date'));
+          const dataFmt = !isNaN(dataObj.getTime()) ? dataObj.toLocaleString('pt-BR') : '';
+
+          return `<div class="bg-white border rounded-xl p-3.5 space-y-2 shadow-2xs">
+            <div class="flex flex-wrap justify-between gap-1 border-b pb-1.5 text-[11px]">
+              <div><b class="text-slate-800">${escapeHtml(getHeaderGmail(hdrs, 'From'))}</b> <span class="text-slate-400">→ ${escapeHtml(getHeaderGmail(hdrs, 'To'))}</span></div>
+              <span class="text-slate-400">${escapeHtml(dataFmt)}</span>
+            </div>
+            <div class="whitespace-pre-wrap text-slate-700 leading-relaxed break-words">${escapeHtml(textoPlano || m.snippet || '(Sem conteúdo)')}</div>
+            ${anexos.length ? `
+              <div class="pt-2 border-t flex flex-wrap gap-1.5">
+                ${anexos.map(a => `
+                  <button type="button" onclick="baixarAnexoGmail('${escapeHtml(m.id)}','${escapeHtml(a.attachmentId)}','${escapeHtml(a.nome).replace(/'/g, "\\'")}','${escapeHtml(a.mimeType)}',this)"
+                          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-[11px] font-semibold text-indigo-800 transition">
+                    <span>📎 ${escapeHtml(a.nome)}</span>
+                    <span class="text-[10px] text-indigo-500">(${a.tamanhoKB} KB)</span>
+                    <i class="fa-solid fa-download text-[10px]"></i>
+                  </button>`).join('')}
+              </div>` : ''}
+          </div>`;
+        }).join('');
+        msgsBox.scrollTop = msgsBox.scrollHeight;
+      } catch (err) {
+        if (msgsBox) msgsBox.innerHTML = `<div class="p-6 text-center text-rose-600">❌ ${escapeHtml(err.message)}</div>`;
       }
-
-      const item = GMAIL_STATE.emails.find(x => x.threadId === threadId);
-      if (item && item.naoLido) {
-        item.naoLido = false;
-        atualizarBadgeGmail(GMAIL_STATE.emails.filter(x => x.naoLido).length);
-        renderizarListaGmail();
-      }
-
-      document.getElementById('gmailLeitorAssunto').textContent = res.assunto || '(Sem assunto)';
-      document.getElementById('gmailLeitorMeta').textContent = `${(res.mensagens || []).length} mensagem(ns) nesta conversa`;
-
-      msgsBox.innerHTML = (res.mensagens || []).map(m => `
-        <div class="bg-white border rounded-xl p-3.5 space-y-2 shadow-2xs">
-          <div class="flex flex-wrap justify-between gap-1 border-b pb-1.5 text-[11px]">
-            <div><b class="text-slate-800">${escapeHtml(m.de)}</b> <span class="text-slate-400">→ ${escapeHtml(m.para)}</span></div>
-            <span class="text-slate-400">${escapeHtml(m.data)}</span>
-          </div>
-          <div class="whitespace-pre-wrap text-slate-700 leading-relaxed break-words">${escapeHtml(m.corpoTexto || '(Sem conteúdo de texto)')}</div>
-          ${m.anexos && m.anexos.length ? `
-            <div class="pt-2 border-t flex flex-wrap gap-1.5">
-              ${m.anexos.map(a => `
-                <button type="button" onclick="baixarAnexoGmail('${escapeHtml(m.id)}', ${a.index}, this)"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-[11px] font-semibold text-indigo-800 transition">
-                  <span>📎 ${escapeHtml(a.nome)}</span>
-                  <span class="text-[10px] text-indigo-500">(${a.tamanhoKB} KB)</span>
-                  <i class="fa-solid fa-download text-[10px]"></i>
-                </button>
-              `).join('')}
-            </div>` : ''}
-        </div>
-      `).join('');
-      msgsBox.scrollTop = msgsBox.scrollHeight;
     }
 
-    async function baixarAnexoGmail(messageId, anexoIndex, btnEl = null) {
-      const htmlOriginal = btnEl ? btnEl.innerHTML : '';
-      if (btnEl) {
-        btnEl.disabled = true;
-        btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Baixando...';
-      }
-
+    async function baixarAnexoGmail(messageId, attachmentId, nomeArquivo, mimeType, btnEl = null) {
+      const htmlOrig = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Baixando...'; }
       try {
-        const res = await enviarParaGAS('gmailBaixarAnexo', { messageId, anexoIndex });
-        if (!res || !res.success || !res.base64) {
-          mostrarToast('❌ ' + (res?.error || 'Não foi possível baixar o anexo.'), 'error');
-          return;
-        }
+        const res = await gmailApiFetch(`messages/${messageId}/attachments/${attachmentId}`);
+        const b64 = String(res.data || '').replace(/-/g, '+').replace(/_/g, '/');
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
 
-        const binStr = atob(res.base64);
-        const bytes = new Uint8Array(binStr.length);
-        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
-
-        const blob = new Blob([bytes], { type: res.mimeType || 'application/octet-stream' });
+        const blob = new Blob([bytes], { type: mimeType || 'application/octet-stream' });
         const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = res.nome || 'anexo';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
+        const a = document.createElement('a');
+        a.href = url; a.download = nomeArquivo || 'anexo';
+        document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
-
-        mostrarToast(`✅ Download iniciado: ${res.nome}`, 'success');
+        mostrarToast(`✅ Download iniciado: ${nomeArquivo}`, 'success');
       } catch (err) {
-        mostrarToast('❌ Erro ao processar download: ' + err.message, 'error');
+        mostrarToast('❌ Erro ao baixar anexo: ' + err.message, 'error');
       } finally {
-        if (btnEl) {
-          btnEl.disabled = false;
-          btnEl.innerHTML = htmlOriginal;
-        }
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = htmlOrig; }
       }
     }
 
     async function enviarRespostaGmailSubmit(e) {
       e.preventDefault();
-      if (!GMAIL_STATE.threadAtual) return;
+      if (!GMAIL_STATE.threadAtual || !GMAIL_STATE.ultimaMensagemThread) return;
       const txtEl = document.getElementById('gmailRespostaTexto');
       const corpo = (txtEl?.value || '').trim();
       if (!corpo) return;
@@ -5789,20 +5964,31 @@ function gerarRelatorioCompletoSecretaria() {
       const btn = document.getElementById('btnEnviarRespostaGmail');
       btn.disabled = true; btn.textContent = '⏳ Enviando...';
 
-      const res = await enviarParaGAS('gmailEnviarEmail', {
-        threadId: GMAIL_STATE.threadAtual,
-        corpo,
-        remetentePortal: currentUser.nome
-      });
+      try {
+        const { de, assunto, messageIdHeader } = GMAIL_STATE.ultimaMensagemThread;
+        const assuntoResp = /^re:/i.test(assunto) ? assunto : `Re: ${assunto}`;
+        const rawLines = [
+          `To: ${de}`,
+          `Subject: =?UTF-8?B?${btoa(unescape(encodeURIComponent(assuntoResp)))}?=`,
+          messageIdHeader ? `In-Reply-To: ${messageIdHeader}` : '',
+          messageIdHeader ? `References: ${messageIdHeader}` : '',
+          'Content-Type: text/plain; charset="UTF-8"',
+          '',
+          corpo
+        ].filter(Boolean).join('\r\n');
 
-      btn.disabled = false; btn.textContent = '📤 Enviar Resposta';
+        await gmailApiFetch('messages/send', {
+          method: 'POST',
+          body: JSON.stringify({ raw: codificarBase64UrlUTF8(rawLines), threadId: GMAIL_STATE.threadAtual })
+        });
 
-      if (res && res.success) {
         txtEl.value = '';
-        mostrarToast('✅ Resposta enviada com sucesso!', 'success');
+        mostrarToast('✅ Resposta enviada!', 'success');
         abrirThreadGmail(GMAIL_STATE.threadAtual);
-      } else {
-        mostrarToast('❌ ' + (res?.error || 'Erro ao enviar resposta.'), 'error');
+      } catch (err) {
+        mostrarToast('❌ Erro ao responder: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false; btn.textContent = '📤 Enviar Resposta';
       }
     }
 
@@ -5810,23 +5996,30 @@ function gerarRelatorioCompletoSecretaria() {
       if (!GMAIL_STATE.threadAtual) return;
       if (tipoAcao === 'lixeira' && !confirm('Mover esta conversa para a Lixeira do Gmail?')) return;
 
-      const res = await enviarParaGAS('gmailAcaoThread', { threadId: GMAIL_STATE.threadAtual, tipoAcao });
-      if (res && res.success) {
+      try {
+        if (tipoAcao === 'lixeira') {
+          await gmailApiFetch(`threads/${GMAIL_STATE.threadAtual}/trash`, { method: 'POST' });
+        } else if (tipoAcao === 'arquivar') {
+          await gmailApiFetch(`threads/${GMAIL_STATE.threadAtual}/modify`, { method: 'POST', body: JSON.stringify({ removeLabelIds: ['INBOX'] }) });
+        } else if (tipoAcao === 'nao_lido') {
+          await gmailApiFetch(`threads/${GMAIL_STATE.threadAtual}/modify`, { method: 'POST', body: JSON.stringify({ addLabelIds: ['UNREAD'] }) });
+        }
+
         if (tipoAcao === 'arquivar' || tipoAcao === 'lixeira') {
           GMAIL_STATE.emails = GMAIL_STATE.emails.filter(x => x.threadId !== GMAIL_STATE.threadAtual);
           GMAIL_STATE.threadAtual = null;
           document.getElementById('gmailLeitorConteudo')?.classList.add('hidden');
           document.getElementById('gmailLeitorVazio')?.classList.remove('hidden');
           mostrarToast(tipoAcao === 'arquivar' ? '📦 Conversa arquivada.' : '🗑️ Movido para a lixeira.', 'info');
-        } else if (tipoAcao === 'nao_lido') {
+        } else {
           const item = GMAIL_STATE.emails.find(x => x.threadId === GMAIL_STATE.threadAtual);
           if (item) item.naoLido = true;
           mostrarToast('📩 Marcado como não lido.', 'info');
         }
         atualizarBadgeGmail(GMAIL_STATE.emails.filter(x => x.naoLido).length);
         renderizarListaGmail();
-      } else {
-        mostrarToast('❌ ' + (res?.error || 'Erro ao executar ação.'), 'error');
+      } catch (err) {
+        mostrarToast('❌ ' + err.message, 'error');
       }
     }
 
@@ -5845,17 +6038,27 @@ function gerarRelatorioCompletoSecretaria() {
       const btn = document.getElementById('btnEnviarNovoEmailGmail');
       btn.disabled = true; btn.textContent = '⏳ Enviando...';
 
-      const res = await enviarParaGAS('gmailEnviarEmail', {
-        para, cc, assunto, corpo, remetentePortal: currentUser.nome
-      });
+      try {
+        const rawLines = [
+          `To: ${para}`,
+          cc ? `Cc: ${cc}` : '',
+          `Subject: =?UTF-8?B?${btoa(unescape(encodeURIComponent(assunto)))}?=`,
+          'Content-Type: text/plain; charset="UTF-8"',
+          '',
+          corpo
+        ].filter(Boolean).join('\r\n');
 
-      btn.disabled = false; btn.textContent = '📤 Enviar E-mail';
+        await gmailApiFetch('messages/send', {
+          method: 'POST',
+          body: JSON.stringify({ raw: codificarBase64UrlUTF8(rawLines) })
+        });
 
-      if (res && res.success) {
         fecharModal('modalNovoEmailGmail');
         mostrarToast('✅ E-mail enviado com sucesso!', 'success');
-      } else {
-        mostrarToast('❌ ' + (res?.error || 'Erro ao enviar e-mail.'), 'error');
+      } catch (err) {
+        mostrarToast('❌ Erro ao enviar e-mail: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false; btn.textContent = '📤 Enviar E-mail';
       }
     }
     
