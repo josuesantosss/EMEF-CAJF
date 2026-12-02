@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="app-version" content="v5.2"> 
+  <meta name="app-version" content="v5.3"> 
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
@@ -5697,6 +5697,7 @@ function gerarRelatorioCompletoSecretaria() {
       GMAIL_STATE.emailConta = '';
       GMAIL_STATE.emails = [];
       GMAIL_STATE.threadAtual = null;
+      GMAIL_STATE.ultimaMensagemThread = null;
       document.getElementById('gmailContaInfo').textContent = 'Conecte sua conta Google para acessar sua caixa de entrada';
       atualizarBadgeGmail(0);
       atualizarUIConexaoGmail(false);
@@ -5954,7 +5955,9 @@ function gerarRelatorioCompletoSecretaria() {
       }
     }
 
-    urn;
+    async function enviarRespostaGmailSubmit(e) {
+      e.preventDefault();
+      if (!GMAIL_STATE.threadAtual || !GMAIL_STATE.ultimaMensagemThread) return;
       const txtEl = document.getElementById('gmailRespostaTexto');
       const corpo = (txtEl?.value || '').trim();
       if (!corpo) return;
