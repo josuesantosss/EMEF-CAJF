@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="app-version" content="v5.1"> 
+  <meta name="app-version" content="v5.2"> 
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
@@ -5954,9 +5954,7 @@ function gerarRelatorioCompletoSecretaria() {
       }
     }
 
-    async function enviarRespostaGmailSubmit(e) {
-      e.preventDefault();
-      if (!GMAIL_STATE.threadAtual || !GMAIL_STATE.ultimaMensagemThread) return;
+    urn;
       const txtEl = document.getElementById('gmailRespostaTexto');
       const corpo = (txtEl?.value || '').trim();
       if (!corpo) return;
@@ -5967,19 +5965,21 @@ function gerarRelatorioCompletoSecretaria() {
       try {
         const { de, assunto, messageIdHeader } = GMAIL_STATE.ultimaMensagemThread;
         const assuntoResp = /^re:/i.test(assunto) ? assunto : `Re: ${assunto}`;
-        const rawLines = [
+
+        const headers = [
           `To: ${de}`,
           `Subject: =?UTF-8?B?${btoa(unescape(encodeURIComponent(assuntoResp)))}?=`,
-          messageIdHeader ? `In-Reply-To: ${messageIdHeader}` : '',
-          messageIdHeader ? `References: ${messageIdHeader}` : '',
-          'Content-Type: text/plain; charset="UTF-8"',
-          '',
-          corpo
-        ].filter(Boolean).join('\r\n');
+          messageIdHeader ? `In-Reply-To: ${messageIdHeader}` : null,
+          messageIdHeader ? `References: ${messageIdHeader}` : null,
+          'MIME-Version: 1.0',
+          'Content-Type: text/plain; charset="UTF-8"'
+        ].filter(Boolean);
+
+        const rawEmail = headers.join('\r\n') + '\r\n\r\n' + corpo;
 
         await gmailApiFetch('messages/send', {
           method: 'POST',
-          body: JSON.stringify({ raw: codificarBase64UrlUTF8(rawLines), threadId: GMAIL_STATE.threadAtual })
+          body: JSON.stringify({ raw: codificarBase64UrlUTF8(rawEmail), threadId: GMAIL_STATE.threadAtual })
         });
 
         txtEl.value = '';
@@ -6039,18 +6039,19 @@ function gerarRelatorioCompletoSecretaria() {
       btn.disabled = true; btn.textContent = '⏳ Enviando...';
 
       try {
-        const rawLines = [
+        const headers = [
           `To: ${para}`,
-          cc ? `Cc: ${cc}` : '',
+          cc ? `Cc: ${cc}` : null,
           `Subject: =?UTF-8?B?${btoa(unescape(encodeURIComponent(assunto)))}?=`,
-          'Content-Type: text/plain; charset="UTF-8"',
-          '',
-          corpo
-        ].filter(Boolean).join('\r\n');
+          'MIME-Version: 1.0',
+          'Content-Type: text/plain; charset="UTF-8"'
+        ].filter(Boolean);
+
+        const rawEmail = headers.join('\r\n') + '\r\n\r\n' + corpo;
 
         await gmailApiFetch('messages/send', {
           method: 'POST',
-          body: JSON.stringify({ raw: codificarBase64UrlUTF8(rawLines) })
+          body: JSON.stringify({ raw: codificarBase64UrlUTF8(rawEmail) })
         });
 
         fecharModal('modalNovoEmailGmail');
