@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="app-version" content="v4.3"> 
+  <meta name="app-version" content="v5.0"> 
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <title>Sistema de Gestão Escolar - EMEF Cel. Aureliano Junqueira Franco</title>
@@ -350,20 +350,20 @@
           <i class="fa-solid fa-gear w-5 text-center"></i> Configurações
         </button>
 
-        <!-- PROFESSOR -->
-        <button onclick="navegar('professor','presencas')" id="nav-professor-presencas" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
+        <!-- PROFESSOR (REGENTE + ESPECIALISTAS + EJA FII) -->
+        <button onclick="navegar('professor','presencas')" id="nav-professor-presencas" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef,professor-lp,professor-mat,professor-cie,professor-hist,professor-geo" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
           <i class="fa-solid fa-user-check w-5 text-center"></i> Presenças
         </button>
-        <button onclick="navegar('professor','conteudos')" id="nav-professor-conteudos" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
+        <button onclick="navegar('professor','conteudos')" id="nav-professor-conteudos" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef,professor-lp,professor-mat,professor-cie,professor-hist,professor-geo" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
           <i class="fa-solid fa-book w-5 text-center"></i> Conteúdos
         </button>
-        <button onclick="navegar('professor','notas')" id="nav-professor-notas" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
+        <button onclick="navegar('professor','notas')" id="nav-professor-notas" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef,professor-lp,professor-mat,professor-cie,professor-hist,professor-geo" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
           <i class="fa-solid fa-star-half-stroke w-5 text-center"></i> Notas
         </button>
-        <button onclick="navegar('professor','observacoes')" id="nav-professor-observacoes" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
+        <button onclick="navegar('professor','observacoes')" id="nav-professor-observacoes" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef,professor-lp,professor-mat,professor-cie,professor-hist,professor-geo" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
           <i class="fa-solid fa-pen-to-square w-5 text-center"></i> Observações
         </button>
-        <button onclick="navegar('professor','relatorios')" id="nav-professor-relatorios" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
+        <button onclick="navegar('professor','relatorios')" id="nav-professor-relatorios" data-roles="professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef,professor-lp,professor-mat,professor-cie,professor-hist,professor-geo" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
           <i class="fa-solid fa-file-pen w-5 text-center"></i> Relatórios
           <span id="notificacaoRelatoriosProfSidebar" class="hidden ml-auto bg-amber-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full pulse-unread">0</span>
         </button>
@@ -394,15 +394,19 @@
           <i class="fa-solid fa-chart-line w-5 text-center"></i> Direção Gerencial
         </button>
 
-        <!-- COMUM A TODA A EQUIPE -->
+        <!-- COMUM & GESTÃO -->
         <div class="my-2 border-t border-white/10"></div>
-        <button onclick="navegar('agenda')" id="nav-agenda" data-roles="admin,direcao,vice-direcao,secretaria,coordenacao,professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
+        <button onclick="navegar('agenda')" id="nav-agenda" data-roles="admin,direcao,vice-direcao,secretaria,coordenacao,professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef,professor-lp,professor-mat,professor-cie,professor-hist,professor-geo" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
           <i class="fa-solid fa-calendar-days w-5 text-center"></i> Agenda Escolar
           <span id="agendaNovosBadge" class="hidden ml-auto bg-emerald-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full pulse-unread">0</span>
         </button>
-        <button onclick="navegar('arquivos')" id="nav-arquivos" data-roles="admin,direcao,vice-direcao,secretaria,coordenacao,professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
+        <button onclick="navegar('arquivos')" id="nav-arquivos" data-roles="admin,direcao,vice-direcao,secretaria,coordenacao,professor-regente,professor-artes,professor-musica,professor-ingles,professor-ef,professor-lp,professor-mat,professor-cie,professor-hist,professor-geo" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
           <i class="fa-solid fa-paperclip w-5 text-center"></i> Envio de Arquivos
           <span id="arquivosNovosBadge" class="hidden ml-auto bg-indigo-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full pulse-unread">0</span>
+        </button>
+        <button onclick="navegar('gmail')" id="nav-gmail" data-roles="admin,direcao,vice-direcao,secretaria,coordenacao" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-white/10 transition">
+          <i class="fa-solid fa-envelope w-5 text-center"></i> E-mails (Gmail)
+          <span id="gmailNaoLidosBadge" class="hidden ml-auto bg-rose-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
         </button>
       </nav>
 
@@ -2546,7 +2550,7 @@
       toggleSidebarMobile(false);
       document.getElementById('appShell')?.classList.remove('hidden');
 
-      ['secretariaArea', 'professorArea', 'coordenadorArea', 'direcaoArea', 'arquivosArea', 'agendaArea'].forEach(id => {
+      ['secretariaArea', 'professorArea', 'coordenadorArea', 'direcaoArea', 'arquivosArea', 'agendaArea', 'gmailArea'].forEach(id => {
         const el = document.getElementById(id);
         if (el) { el.classList.add('hidden'); el.style.removeProperty('display'); }
       });
@@ -2564,7 +2568,7 @@
       const mapaSec = {
         secretaria: 'secretariaArea', professor: 'professorArea',
         coordenacao: 'coordenadorArea', direcao: 'direcaoArea',
-        arquivos: 'arquivosArea', agenda: 'agendaArea'
+        arquivos: 'arquivosArea', agenda: 'agendaArea', gmail: 'gmailArea'
       };
       const areaAberta = mapaSec[sec] ? document.getElementById(mapaSec[sec]) : null;
       if (areaAberta) {
@@ -2596,6 +2600,8 @@
         executarSeguro(() => carregarArquivosEquipe());
       } else if (sec === 'agenda') {
         executarSeguro(() => abrirSecaoAgenda());
+      } else if (sec === 'gmail') {
+        executarSeguro(() => abrirSecaoGmail());
       }
     }
 
@@ -5605,6 +5611,252 @@ function gerarRelatorioCompletoSecretaria() {
       await carregarDadosPlanilha(true);
       carregarProfessoresAtribuicao();
       mostrarToast('🔄 BD sincronizado!', 'info');
+    }
+
+    // ==================== [BLOCO 28E] GERENCIADOR DE E-MAILS (GMAIL + DOWNLOAD DE ANEXOS) ====================
+    const GMAIL_STATE = {
+      emails: [],
+      threadAtual: null,
+      carregadoUmaVez: false
+    };
+
+    function usuarioPodeUsarGmail() {
+      return ['admin', 'direcao', 'vice-direcao', 'secretaria', 'coordenacao'].includes(currentUser.cargo);
+    }
+
+    function abrirSecaoGmail() {
+      if (!usuarioPodeUsarGmail()) return;
+      if (!GMAIL_STATE.carregadoUmaVez) carregarCaixaEntradaGmail(false);
+    }
+
+    function atualizarBadgeGmail(qtd) {
+      const b = document.getElementById('gmailNaoLidosBadge');
+      if (!b) return;
+      if (qtd > 0) {
+        b.textContent = qtd > 99 ? '99+' : qtd;
+        b.classList.remove('hidden');
+      } else {
+        b.classList.add('hidden');
+      }
+    }
+
+    async function carregarCaixaEntradaGmail(forcar = false) {
+      if (!usuarioPodeUsarGmail()) return;
+      const box = document.getElementById('gmailListaContainer');
+      if (box) box.innerHTML = '<div class="p-8 text-center text-xs text-slate-400">⏳ Carregando caixa de entrada do Gmail...</div>';
+
+      const busca = (document.getElementById('gmailBuscaInput')?.value || '').trim();
+      const apenasNaoLidos = Boolean(document.getElementById('gmailFiltroNaoLidos')?.checked);
+
+      const res = await enviarParaGAS('gmailListarCaixaEntrada', { busca, apenasNaoLidos, limite: 25, forcar });
+      if (!res || !res.success) {
+        if (box) box.innerHTML = `<div class="p-6 text-center text-xs text-rose-600">❌ ${escapeHtml(res?.error || 'Erro ao carregar e-mails.')}</div>`;
+        return;
+      }
+
+      GMAIL_STATE.carregadoUmaVez = true;
+      GMAIL_STATE.emails = res.emails || [];
+
+      const infoEl = document.getElementById('gmailContaInfo');
+      if (infoEl && res.conta) infoEl.textContent = `Conta conectada: ${res.conta}`;
+      const contEl = document.getElementById('gmailContadorLista');
+      if (contEl) contEl.textContent = `${GMAIL_STATE.emails.length} e-mail(s)`;
+      atualizarBadgeGmail(res.totalNaoLidos || 0);
+
+      renderizarListaGmail();
+    }
+
+    function renderizarListaGmail() {
+      const box = document.getElementById('gmailListaContainer');
+      if (!box) return;
+      if (!GMAIL_STATE.emails.length) {
+        box.innerHTML = '<div class="p-8 text-center text-xs text-slate-400">Nenhum e-mail encontrado na caixa de entrada.</div>';
+        return;
+      }
+
+      box.innerHTML = GMAIL_STATE.emails.map(e => {
+        const ativo = GMAIL_STATE.threadAtual === e.threadId;
+        return `<div onclick="abrirThreadGmail('${escapeHtml(e.threadId)}')"
+                     class="p-3.5 cursor-pointer hover:bg-slate-50 transition ${ativo ? 'bg-indigo-50/80 border-l-4 border-l-indigo-600' : ''} ${e.naoLido ? 'bg-blue-50/40' : ''}">
+          <div class="flex justify-between items-start gap-2">
+            <span class="text-xs truncate ${e.naoLido ? 'font-extrabold text-slate-900' : 'font-semibold text-slate-700'}">
+              ${e.naoLido ? '<span class="inline-block w-2 h-2 rounded-full bg-indigo-600 mr-1"></span>' : ''}${escapeHtml(e.remetente)}
+            </span>
+            <span class="text-[10px] text-slate-400 flex-shrink-0">${escapeHtml(e.data)}</span>
+          </div>
+          <div class="text-xs mt-0.5 truncate ${e.naoLido ? 'font-bold text-slate-800' : 'text-slate-700'}">
+            ${escapeHtml(e.assunto)} ${e.qtdMensagens > 1 ? `<span class="text-[10px] text-slate-400">(${e.qtdMensagens})</span>` : ''} ${e.temAnexo ? '📎' : ''}
+          </div>
+          <div class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(e.previa)}</div>
+        </div>`;
+      }).join('');
+    }
+
+    async function abrirThreadGmail(threadId) {
+      GMAIL_STATE.threadAtual = threadId;
+      renderizarListaGmail();
+
+      document.getElementById('gmailLeitorVazio')?.classList.add('hidden');
+      document.getElementById('gmailLeitorConteudo')?.classList.remove('hidden');
+      const msgsBox = document.getElementById('gmailLeitorMensagens');
+      if (msgsBox) msgsBox.innerHTML = '<div class="p-6 text-center text-slate-400">⏳ Carregando conversa...</div>';
+
+      const res = await enviarParaGAS('gmailLerThread', { threadId });
+      if (!res || !res.success) {
+        if (msgsBox) msgsBox.innerHTML = `<div class="p-6 text-center text-rose-600">❌ ${escapeHtml(res?.error || 'Erro ao abrir conversa.')}</div>`;
+        return;
+      }
+
+      const item = GMAIL_STATE.emails.find(x => x.threadId === threadId);
+      if (item && item.naoLido) {
+        item.naoLido = false;
+        atualizarBadgeGmail(GMAIL_STATE.emails.filter(x => x.naoLido).length);
+        renderizarListaGmail();
+      }
+
+      document.getElementById('gmailLeitorAssunto').textContent = res.assunto || '(Sem assunto)';
+      document.getElementById('gmailLeitorMeta').textContent = `${(res.mensagens || []).length} mensagem(ns) nesta conversa`;
+
+      msgsBox.innerHTML = (res.mensagens || []).map(m => `
+        <div class="bg-white border rounded-xl p-3.5 space-y-2 shadow-2xs">
+          <div class="flex flex-wrap justify-between gap-1 border-b pb-1.5 text-[11px]">
+            <div><b class="text-slate-800">${escapeHtml(m.de)}</b> <span class="text-slate-400">→ ${escapeHtml(m.para)}</span></div>
+            <span class="text-slate-400">${escapeHtml(m.data)}</span>
+          </div>
+          <div class="whitespace-pre-wrap text-slate-700 leading-relaxed break-words">${escapeHtml(m.corpoTexto || '(Sem conteúdo de texto)')}</div>
+          ${m.anexos && m.anexos.length ? `
+            <div class="pt-2 border-t flex flex-wrap gap-1.5">
+              ${m.anexos.map(a => `
+                <button type="button" onclick="baixarAnexoGmail('${escapeHtml(m.id)}', ${a.index}, this)"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-[11px] font-semibold text-indigo-800 transition">
+                  <span>📎 ${escapeHtml(a.nome)}</span>
+                  <span class="text-[10px] text-indigo-500">(${a.tamanhoKB} KB)</span>
+                  <i class="fa-solid fa-download text-[10px]"></i>
+                </button>
+              `).join('')}
+            </div>` : ''}
+        </div>
+      `).join('');
+      msgsBox.scrollTop = msgsBox.scrollHeight;
+    }
+
+    async function baixarAnexoGmail(messageId, anexoIndex, btnEl = null) {
+      const htmlOriginal = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Baixando...';
+      }
+
+      try {
+        const res = await enviarParaGAS('gmailBaixarAnexo', { messageId, anexoIndex });
+        if (!res || !res.success || !res.base64) {
+          mostrarToast('❌ ' + (res?.error || 'Não foi possível baixar o anexo.'), 'error');
+          return;
+        }
+
+        const binStr = atob(res.base64);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+
+        const blob = new Blob([bytes], { type: res.mimeType || 'application/octet-stream' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = res.nome || 'anexo';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+        mostrarToast(`✅ Download iniciado: ${res.nome}`, 'success');
+      } catch (err) {
+        mostrarToast('❌ Erro ao processar download: ' + err.message, 'error');
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.innerHTML = htmlOriginal;
+        }
+      }
+    }
+
+    async function enviarRespostaGmailSubmit(e) {
+      e.preventDefault();
+      if (!GMAIL_STATE.threadAtual) return;
+      const txtEl = document.getElementById('gmailRespostaTexto');
+      const corpo = (txtEl?.value || '').trim();
+      if (!corpo) return;
+
+      const btn = document.getElementById('btnEnviarRespostaGmail');
+      btn.disabled = true; btn.textContent = '⏳ Enviando...';
+
+      const res = await enviarParaGAS('gmailEnviarEmail', {
+        threadId: GMAIL_STATE.threadAtual,
+        corpo,
+        remetentePortal: currentUser.nome
+      });
+
+      btn.disabled = false; btn.textContent = '📤 Enviar Resposta';
+
+      if (res && res.success) {
+        txtEl.value = '';
+        mostrarToast('✅ Resposta enviada com sucesso!', 'success');
+        abrirThreadGmail(GMAIL_STATE.threadAtual);
+      } else {
+        mostrarToast('❌ ' + (res?.error || 'Erro ao enviar resposta.'), 'error');
+      }
+    }
+
+    async function executarAcaoGmailAtual(tipoAcao) {
+      if (!GMAIL_STATE.threadAtual) return;
+      if (tipoAcao === 'lixeira' && !confirm('Mover esta conversa para a Lixeira do Gmail?')) return;
+
+      const res = await enviarParaGAS('gmailAcaoThread', { threadId: GMAIL_STATE.threadAtual, tipoAcao });
+      if (res && res.success) {
+        if (tipoAcao === 'arquivar' || tipoAcao === 'lixeira') {
+          GMAIL_STATE.emails = GMAIL_STATE.emails.filter(x => x.threadId !== GMAIL_STATE.threadAtual);
+          GMAIL_STATE.threadAtual = null;
+          document.getElementById('gmailLeitorConteudo')?.classList.add('hidden');
+          document.getElementById('gmailLeitorVazio')?.classList.remove('hidden');
+          mostrarToast(tipoAcao === 'arquivar' ? '📦 Conversa arquivada.' : '🗑️ Movido para a lixeira.', 'info');
+        } else if (tipoAcao === 'nao_lido') {
+          const item = GMAIL_STATE.emails.find(x => x.threadId === GMAIL_STATE.threadAtual);
+          if (item) item.naoLido = true;
+          mostrarToast('📩 Marcado como não lido.', 'info');
+        }
+        atualizarBadgeGmail(GMAIL_STATE.emails.filter(x => x.naoLido).length);
+        renderizarListaGmail();
+      } else {
+        mostrarToast('❌ ' + (res?.error || 'Erro ao executar ação.'), 'error');
+      }
+    }
+
+    function abrirModalNovoEmailGmail() {
+      document.getElementById('formNovoEmailGmail')?.reset();
+      document.getElementById('modalNovoEmailGmail')?.classList.add('active');
+    }
+
+    async function enviarNovoEmailGmailSubmit(e) {
+      e.preventDefault();
+      const para = document.getElementById('gmailNovoPara').value.trim();
+      const cc = document.getElementById('gmailNovoCc').value.trim();
+      const assunto = document.getElementById('gmailNovoAssunto').value.trim();
+      const corpo = document.getElementById('gmailNovoCorpo').value.trim();
+
+      const btn = document.getElementById('btnEnviarNovoEmailGmail');
+      btn.disabled = true; btn.textContent = '⏳ Enviando...';
+
+      const res = await enviarParaGAS('gmailEnviarEmail', {
+        para, cc, assunto, corpo, remetentePortal: currentUser.nome
+      });
+
+      btn.disabled = false; btn.textContent = '📤 Enviar E-mail';
+
+      if (res && res.success) {
+        fecharModal('modalNovoEmailGmail');
+        mostrarToast('✅ E-mail enviado com sucesso!', 'success');
+      } else {
+        mostrarToast('❌ ' + (res?.error || 'Erro ao enviar e-mail.'), 'error');
+      }
     }
     
 // ==================== [BLOCO 29] CHAT INTERNO, DIGITANDO (...), POPUPS & NOTIFICAÇÕES ====================
