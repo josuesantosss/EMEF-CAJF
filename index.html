@@ -3648,28 +3648,140 @@ function gerarRelatorioCompletoSecretaria() {
     }
 
     // ==================== [BLOCO 26] COORDENAÇÃO PEDAGÓGICA ====================
+    function obterEquipeDaTurma(turma) {
+      const tNorm = normalizarTurma(turma);
+      if (!tNorm) return { regente: 'Não atribuído', especialistas: [], ehEjaFII: false };
+
+      const ehEjaFII = typeof isSalaEjaFII === 'function' && isSalaEjaFII(tNorm);
+      const atribsTurma = (dadosPlanilha.atribuicoes || []).filter(a =>
+        normalizarTurma(a.Turma || a.turma) === tNorm &&
+        isAtivo(a.Ativo) &&
+        texto(a.Tipo || a.tipo).toUpperCase() !== 'PERIODO_SALA'
+      );
+
+      let regente = '';
+      const especialistas = [];
+      const vistosEspec = new Set();
+
+      atribsTurma.forEach(a => {
+        const pid = texto(a.ID_Professor || a.IDProfessor || a.id_professor);
+        const prof = pid ? getProfessorById(pid) : null;
+        const nome = texto(a.Nome_Professor || a.Professor || a.nome_professor || prof?.nome).toUpperCase();
+        if (!nome) return;
+
+        const tipoEfetivo = texto(a.Tipo || a.tipo || prof?.tipo || '');
+        const cat = normalizarCategoriaProfessorCoord(tipoEfetivo);
+
+        if (cat === 'REGENTE' && !ehEjaFII) {
+          if (!regente) regente = nome;
+        } else {
+          const chave = `${cat}|${normalizarNome(nome)}`;
+          if (!vistosEspec.has(chave)) {
+            vistosEspec.add(chave);
+            especialistas.push({
+              nome,
+              categoria: cat,
+              label: typeof formatarLabelCategoriaCoord === 'function' ? formatarLabelCategoriaCoord(cat) : cat
+            });
+          }
+        }
+      });
+
+      // Fallback em db.atribuicoes caso a turma não tenha sido localizada acima
+      if (!regente && !especialistas.length) {
+        for (const [pid, ts] of Object.entries(db.atribuicoes || {})) {
+          if (!ts.includes(tNorm)) continue;
+          const prof = getProfessorById(pid);
+          if (!prof) continue;
+          const cat = normalizarCategoriaProfessorCoord(prof.tipo);
+          if (cat === 'REGENTE' && !ehEjaFII) {
+            if (!regente) regente = prof.nome;
+          } else {
+            const chave = `${cat}|${normalizarNome(prof.nome)}`;
+            if (!vistosEspec.has(chave)) {
+              vistosEspec.add(chave);
+              especialistas.push({
+                nome: prof.nome,
+                categoria: cat,
+                label: typeof formatarLabelCategoriaCoord === 'function' ? formatarLabelCategoriaCoord(cat) : cat
+              });
+            }
+          }
+        }
+      }
+
+      return {
+        regente: ehEjaFII ? '— (EJA FII)' : (regente || 'Não atribuído'),
+        especialistas,
+        ehEjaFII
+      };
+    }
+
     function renderVisaoGeralTurmas() {
-      document.getElementById('visaoGeralTurmas').innerHTML = (escolaData.turmas || []).map(t => {
+      const tbody = document.getElementById('visaoGeralTurmas');
+      if (!tbody) return;
+
+      // Garante a coluna "Especialistas" no cabeçalho da tabela sem precisar editar o HTML
+      const theadRow = tbody.closest('table')?.querySelector('thead tr');
+      if (theadRow && !theadRow.querySelector('[data-col="especialistas"]')) {
+        theadRow.innerHTML = '<th class="p-3">Turma</th><th class="p-3">Professor Regente</th><th class="p-3" data-col="especialistas">Especialistas</th><th class="p-3">Média Geral</th><th class="p-3">Presença</th><th class="p-3">Pendentes</th><th class="p-3">Enviados</th><th class="p-3">Ações</th>';
+      }
+
+      tbody.innerHTML = (escolaData.turmas || []).map(t => {
         const als = getAlunosByTurma(t, true);
-        let sm = 0, cm = 0; als.forEach(a => { const m = calcularMediaGeralAluno(t, a.nome); if (m > 0) { sm += m; cm++; } });
-        let profNome = 'Não atribuído';
-        for (const [pid, ts] of Object.entries(db.atribuicoes)) if (ts.includes(t)) { profNome = getProfessorById(pid)?.nome || profNome; break; }
+        let sm = 0, cm = 0;
+        als.forEach(a => { const m = calcularMediaGeralAluno(t, a.nome); if (m > 0) { sm += m; cm++; } });
+
+        const { regente, especialistas, ehEjaFII } = obterEquipeDaTurma(t);
+        const regenteHtml = (regente === 'Não atribuído' || ehEjaFII)
+          ? `<span class="text-slate-400 italic">${escapeHtml(regente)}</span>`
+          : `<span class="font-semibold text-slate-800">${escapeHtml(regente)}</span>`;
+
+        const especialistasHtml = especialistas.length
+          ? `<div class="flex flex-wrap gap-1">${especialistas.map(e =>
+              `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-100 text-[11px] font-medium" title="${escapeHtml(e.label)}: ${escapeHtml(e.nome)}"><span>${escapeHtml(e.label)}:</span><b>${escapeHtml(e.nome.split(' ')[0])}</b></span>`
+            ).join('')}</div>`
+          : '<span class="text-xs text-slate-400 italic">Nenhum</span>';
+
+        const resumoAlert = [
+          `Turma: ${labelTurma(t)} — ${als.length} alunos ativos`,
+          `Regente: ${regente}`,
+          especialistas.length
+            ? `Especialistas:\n${especialistas.map(e => `• ${e.label}: ${e.nome}`).join('\n')}`
+            : 'Especialistas: Nenhum atribuído'
+        ].join('\n');
+
         const pend = db.solicitacoes.filter(s => s.turma === t && s.status === 'Pendente').length;
         const env = db.relatoriosPreenchidos.filter(r => r.turma === t).length;
-        return `<tr><td class="p-3 font-bold">${labelTurma(t)}</td><td class="p-3">${escapeHtml(profNome)}</td><td class="p-3">${cm ? (sm / cm).toFixed(1) : '0.0'}</td><td class="p-3">-</td><td class="p-3">${pend}</td><td class="p-3">${env}</td><td class="p-3"><button onclick="alert('Turma: ${labelTurma(t)} — ${als.length} alunos ativos')" class="px-2 py-1 bg-indigo-100 text-indigo-700 rounded text-xs">👁️ Ver</button></td></tr>`;
+
+        return `<tr class="hover:bg-slate-50">
+          <td class="p-3 font-bold whitespace-nowrap">${labelTurma(t)}</td>
+          <td class="p-3">${regenteHtml}</td>
+          <td class="p-3">${especialistasHtml}</td>
+          <td class="p-3">${cm ? (sm / cm).toFixed(1) : '0.0'}</td>
+          <td class="p-3">-</td>
+          <td class="p-3">${pend}</td>
+          <td class="p-3">${env}</td>
+          <td class="p-3"><button onclick="alert('${resumoAlert.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n')}')" class="px-2 py-1 bg-indigo-100 hover:bg-indigo-200 text-indigo-700 rounded text-xs font-semibold">👁️ Ver</button></td>
+        </tr>`;
       }).join('');
     }
 
     function carregarProfessoresAtribuicao() {
-      document.getElementById('professorSelect').innerHTML = '<option value="">-- Selecione --</option>' + (escolaData.professores || []).map(p => `<option value="${p.id}">${escapeHtml(p.nome)} (${p.vinculo})</option>`).join('');
-      document.getElementById('professoresAtribuidos').innerHTML = (escolaData.professores || []).map(p => {
-        const ts = getTurmasByProfessor(p.id);
-        return `<div class="professor-item"><strong>${escapeHtml(p.nome)}</strong><div class="especialidade">${escapeHtml(p.vinculo)} • ${escapeHtml(p.tipo)}</div><div>${ts.length ? ts.map(t => `<span class="turma-tag">${labelTurma(t)}</span>`).join('') : '<span class="text-xs text-slate-400">Sem turmas</span>'}</div></div>`;
-      }).join('');
+      const sel = document.getElementById('professorSelect');
+      if (sel) sel.innerHTML = '<option value="">-- Selecione --</option>' + (escolaData.professores || []).map(p => `<option value="${p.id}">${escapeHtml(p.nome)} (${p.vinculo})</option>`).join('');
+      const box = document.getElementById('professoresAtribuidos');
+      if (box) {
+        box.innerHTML = (escolaData.professores || []).map(p => {
+          const ts = getTurmasByProfessor(p.id);
+          return `<div class="professor-item"><strong>${escapeHtml(p.nome)}</strong><div class="especialidade">${escapeHtml(p.vinculo)} • ${escapeHtml(p.tipo)}</div><div>${ts.length ? ts.map(t => `<span class="turma-tag">${labelTurma(t)}</span>`).join('') : '<span class="text-xs text-slate-400">Sem turmas</span>'}</div></div>`;
+        }).join('');
+      }
     }
 
     function carregarTurmasSelect() {
-      document.getElementById('turmaSelect').innerHTML = '<option value="">-- Selecione --</option>' + (escolaData.turmas || []).map(t => `<option value="${t}">${labelTurma(t)}</option>`).join('');
+      const sel = document.getElementById('turmaSelect');
+      if (sel) sel.innerHTML = '<option value="">-- Selecione --</option>' + (escolaData.turmas || []).map(t => `<option value="${t}">${labelTurma(t)}</option>`).join('');
     }
 
     async function atribuirTurma() {
@@ -3708,8 +3820,8 @@ function gerarRelatorioCompletoSecretaria() {
     async function solicitarRelatorio() {
       const turma = document.getElementById('solicitarTurma').value, aluno = document.getElementById('solicitarAluno').value, tipo = document.getElementById('solicitarTipo').value;
       if (!turma || !aluno) return alert('Selecione turma e aluno.');
-      let professor = '';
-      for (const [pid, ts] of Object.entries(db.atribuicoes)) if (ts.includes(turma)) { professor = getProfessorById(pid)?.nome || ''; break; }
+      const { regente, ehEjaFII } = obterEquipeDaTurma(turma);
+      const professor = (regente === 'Não atribuído' || ehEjaFII) ? '' : regente;
       const dataSolicitacao = getDataAtualFormatada();
       const res = await enviarParaGAS('solicitarRelatorio', { turma, aluno, bimestre: 'anual', tipo, professor, dataSolicitacao });
       if (res.success) {
